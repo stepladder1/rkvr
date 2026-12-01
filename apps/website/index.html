@@ -560,6 +560,9 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
     const fn = { home: vHome, locations: vLocations, services: vServices, book: vBook, shop: vShop, care: vCare, account: vAccount, join: vJoin, owners: vOwners, membership: vMembership }[ui.view];
     $('#main').innerHTML = `<div class="view-in">${fn()}</div>`;
     $('#overlay').innerHTML = ui.drawer === 'cart' ? drawerCart() : '';
+    // Links from RKVR emails and the offer page carry ?email=…: fill it in for them
+    const pre = new URLSearchParams(location.search).get('email');
+    if (pre) ['#j-email', '#s-email'].forEach(sel => { const el = $(sel); if (el && !el.value) el.value = pre; });
   }
 
   /* ---------------- views ---------------- */

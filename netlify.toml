@@ -11,3 +11,7 @@
 # Texts (Twilio): every 2 minutes, send the confirmations, reminders and welcomes that are due
 [functions."sms-cron"]
   schedule = "*/2 * * * *"
+
+# Nurture emails (Resend): every 5 minutes, enroll new leads and send the drip emails that are due
+[functions."email-cron"]
+  schedule = "*/5 * * * *"

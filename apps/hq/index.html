@@ -1485,7 +1485,430 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
     return fromDb.concat(sample);
   }
 
+  /* ---------------- Marketing: leads, nurture drips, email templates, partners (live) ---------------- */
+  const LM_VIEWS = [{ id: 'leads', name: 'Leads' }, { id: 'nurture', name: 'Nurture emails' }, { id: 'templates', name: 'Email templates' }, { id: 'partners', name: 'Lead sources' }, { id: 'campaigns', name: 'Client campaigns' }];
+  const LM_SOURCES = { tiktok: 'TikTok', facebook: 'Facebook', instagram: 'Instagram', google: 'Google', youtube: 'YouTube', website: 'Website', partner: 'Partner', referral: 'Referral', email: 'Email', other: 'Other' };
+  const LM_STATUS = { new: 'New', nurturing: 'Nurturing', member: 'Member', unsubscribed: 'Unsubscribed', bounced: 'Bounced', closed: 'Closed' };
+  const LM_ST_CLS = { new: 'st-ice', nurturing: 'st-warn', member: 'st-good', unsubscribed: 'st-off', bounced: 'st-bad', closed: 'st-off' };
+  const LM_LINKS = [['{{join_link}}', 'Join page'], ['{{book_link}}', 'Book a visit'], ['{{services_link}}', 'Services'], ['{{app_link}}', 'RKVR app']];
+  const LM_FIELDS = [['first_name', 'First name (or “there”)'], ['location', 'Location name'], ['address', 'Location address'], ['join_link', 'Join link'], ['book_link', 'Book link'], ['services_link', 'Services link'], ['app_link', 'App link']];
+  const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const OFFER_URL = 'https://rkvr.netlify.app/offer/';
+  const INTAKE_URL = 'https://rkvr.netlify.app/.netlify/functions/lead-intake';
+  const hourLabel = h => h === 0 || h === 24 ? '12 AM' : h === 12 ? '12 PM' : h < 12 ? h + ' AM' : (h - 12) + ' PM';
+  const lmName = l => [l.first_name, l.last_name].filter(Boolean).join(' ') || l.email;
+  const lmEdit = () => isSuper();
+
+  async function lmLoad() {
+    const C = window.RKVR_CLOUD; if (!C) return;
+    state.lm = Object.assign({}, state.lm, { loading: true });
+    const safe = p => Promise.resolve(p).catch(e => ({ error: e.message || 'error' }));
+    const [leads, drips, templates, partners, sends, enroll, spas, info] = await Promise.all([
+      safe(C.rest('leads?select=*,spa:spa_id(name),partner:partner_id(name)&order=created_at.desc&limit=2000')),
+      safe(C.rest('drips?select=*,spa:spa_id(name),steps:drip_steps(id,position,wait_days,template_id)&order=created_at')),
+      safe(C.rest('email_templates?select=*&order=name')),
+      isSuper() ? safe(C.rest('lead_partners?select=id,name,key_prefix,created_at,last_used_at,lead_count,revoked_at&order=created_at.desc')) : [],
+      safe(C.rest('email_sends?select=kind,to_email,subject,status,error,created_at,drip_id,step&order=created_at.desc&limit=30')),
+      safe(C.rest('drip_enrollments?select=drip_id,lead_id,status,step&limit=10000')),
+      safe(C.rest('spas?select=id,name,status&order=name')),
+      safe(C.callFn('email-admin', { status: true }))
+    ]);
+    const arr = x => Array.isArray(x) ? x : [];
+    state.lm = { loaded: true, missing: !Array.isArray(leads), err: leads && leads.error, leads: arr(leads), drips: arr(drips), templates: arr(templates), partners: arr(partners),
+      sends: arr(sends), enroll: arr(enroll), spas: arr(spas), info: info && !info.error ? info : { error: info && info.error } };
+    if (state.lmT && state.lmT.id) { const t = state.lm.templates.find(x => x.id === state.lmT.id); if (t && !state.lmTDirty) state.lmT = Object.assign({}, t); }
+    if (!state.lmT && state.lm.templates[0]) state.lmT = Object.assign({}, state.lm.templates[0]);
+    render();
+  }
+
+  function lmTabs() {
+    return `<div class="seg" role="tablist" aria-label="Marketing sections" style="margin:0 0 16px">${LM_VIEWS.map(v => `<button type="button" role="tab" aria-pressed="${state.lmView === v.id}" aria-selected="${state.lmView === v.id}" data-lm-view="${v.id}">${v.name}</button>`).join('')}</div>`;
+  }
+
   function renderMarketing() {
+    if (!state.lmView) state.lmView = 'leads';
+    if (state.lmView === 'campaigns') return renderCampaigns(lmTabs());
+    const top = head('Marketing', 'Leads from ads and the offer page, the nurture emails they get, and the templates behind them.') + lmTabs();
+    const C = window.RKVR_CLOUD;
+    if (!C || !C.profile) return top + `<section class="panel"><div class="empty">Leads and nurture emails work on the live dashboard, signed in.</div></section>`;
+    const lm = state.lm;
+    if (!lm || !lm.loaded) { if (!lm || !lm.loading) lmLoad(); return top + `<section class="panel"><div class="empty">Loading leads…</div></section>`; }
+    if (lm.missing) return top + `<section class="panel"><div class="banner banner-warn"><span>Leads aren’t set up in the database yet. Run the leads and nurture SQL in Supabase, then refresh.</span></div></section>`;
+    const v = { leads: lmLeads, nurture: lmNurture, templates: lmTemplates, partners: lmPartners }[state.lmView] || lmLeads;
+    if (state.lmView === 'templates' && state.lmT) setTimeout(() => lmPreview(true), 0);
+    return top + (lmEdit() ? '' : '<div class="banner banner-ice"><span><b>View only.</b> Super Admins edit nurture emails, templates and lead sources.</span></div>') + v();
+  }
+
+  /* ----- Leads ----- */
+  function lmFiltered() {
+    const f = state.lmF || {}, q = (f.q || '').toLowerCase();
+    return state.lm.leads.filter(l => (!f.source || f.source === 'all' || l.source === f.source) && (!f.status || f.status === 'all' || l.status === f.status)
+      && (!q || [l.first_name, l.last_name, l.email, l.phone, l.utm_campaign].join(' ').toLowerCase().includes(q)));
+  }
+  function lmLeadRows() {
+    const list = lmFiltered(), open = state.lmOpen, lim = state.lmLim || 50;
+    if (!list.length) return `<tr><td colspan="6" class="cell-sub" style="padding:18px 8px">${state.lm.leads.length ? 'No leads match.' : 'No leads yet. They’ll appear here as soon as someone fills in the offer page or a partner sends one in.'}</td></tr>`;
+    const enr = state.lm.enroll, drips = state.lm.drips;
+    return list.slice(0, lim).map(l => {
+      const row = `<tr class="clickable" data-lm-lead="${l.id}" style="cursor:pointer"><td><div class="cell-main">${esc(lmName(l))}</div><div class="cell-sub">${esc(l.email)}</div></td>
+        <td>${esc(l.phone || '—')}</td>
+        <td><span class="st st-ice">${esc(LM_SOURCES[l.source] || l.source)}</span>${l.utm_campaign ? `<div class="cell-sub">${esc(l.utm_campaign)}</div>` : ''}</td>
+        <td><span class="st ${LM_ST_CLS[l.status] || 'st-off'}">${esc(LM_STATUS[l.status] || l.status)}</span></td>
+        <td>${esc(l.spa && l.spa.name || '—')}</td>
+        <td class="num" title="${esc(new Date(l.created_at).toLocaleString())}">${relTime(l.created_at)}</td></tr>`;
+      if (open !== l.id) return row;
+      const inDrips = enr.filter(e => e.lead_id === l.id).map(e => { const d = drips.find(x => x.id === e.drip_id); return `${esc(d ? d.name : 'Drip')}: ${e.status === 'active' ? 'next is email ' + e.step : e.status === 'done' ? 'finished' : 'left'}`; });
+      const kv = (k, v) => v ? `<div><span class="cell-sub">${k}</span><div>${v}</div></div>` : '';
+      return row + `<tr><td colspan="6" style="background:var(--panel-2);padding:14px 12px"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;font-size:13px">
+        ${kv('Source detail', [l.utm_source, l.utm_medium].filter(Boolean).map(esc).join(' / '))}${kv('Campaign', esc(l.utm_campaign))}${kv('Ad / content', esc(l.utm_content))}${kv('Ad set / term', esc(l.utm_term))}
+        ${kv('Partner', l.partner ? esc(l.partner.name) : '')}${kv('Texts', l.sms_opt_in ? 'Said yes to texts' : 'No')}${kv('Signed up', l.touches > 1 ? l.touches + ' times, last ' + relTime(l.last_seen_at) : 'Once')}
+        ${kv('Nurture', inDrips.join('<br>') || 'Not in a drip')}${kv('Became a member', l.member_at ? new Date(l.member_at).toLocaleDateString() : '')}
+        ${l.landing_url ? kv('Landing page', `<span style="word-break:break-all">${esc(l.landing_url)}</span>`) : ''}</div>
+        ${lmEdit() ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${['new', 'nurturing'].includes(l.status) ? `<button class="btn btn-sm" type="button" data-lm-close="${l.id}">Close lead (stop emails)</button>` : l.status === 'closed' ? `<button class="btn btn-sm" type="button" data-lm-reopen="${l.id}">Reopen</button>` : ''}<button class="btn btn-sm" type="button" data-lm-del="${l.id}">Delete</button></div>` : ''}</td></tr>`;
+    }).join('') + (list.length > lim ? `<tr><td colspan="6"><button class="linkish" type="button" data-lm-more="1">Show ${Math.min(50, list.length - lim)} more of ${list.length - lim}</button></td></tr>` : '');
+  }
+  function lmLeads() {
+    const L = state.lm.leads, wk = Date.now() - 7 * 864e5, f = state.lmF || {};
+    const n = s => L.filter(l => l.status === s).length;
+    const members = n('member');
+    const bySrc = {}; L.forEach(l => { bySrc[l.source] = (bySrc[l.source] || 0) + 1; });
+    const srcRows = Object.entries(bySrc).sort((a, b) => b[1] - a[1]);
+    const maxS = Math.max(1, ...srcRows.map(r => r[1]));
+    const srcOpts = `<option value="all">All sources</option>` + Object.keys(LM_SOURCES).map(k => `<option value="${k}" ${f.source === k ? 'selected' : ''}>${LM_SOURCES[k]}</option>`).join('');
+    const stOpts = `<option value="all">Any status</option>` + Object.keys(LM_STATUS).map(k => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${LM_STATUS[k]}</option>`).join('');
+    return `<div class="kpis">
+        ${kpi('Leads', num(L.length), L.length ? 'Since the first one ' + relTime(L[L.length - 1].created_at) : 'None yet')}
+        ${kpi('This week', num(L.filter(l => Date.parse(l.created_at) > wk).length), 'New in the last 7 days')}
+        ${kpi('Being nurtured', num(n('nurturing')), num(n('new')) + ' new, not in a drip yet')}
+        ${kpi('Became members', num(members), L.length ? (members / L.length * 100).toFixed(1) + '% of leads' : 'Conversion shows here')}
+        ${kpi('Unsubscribed', num(n('unsubscribed')), 'Get no more emails')}
+      </div>
+      <section class="panel" style="margin-bottom:16px"><div class="panel-head"><h2>Where leads come from</h2><span class="note">Offer page: <a href="${OFFER_URL}" target="_blank" rel="noopener">${OFFER_URL.replace('https://', '')}</a> <button class="linkish" type="button" data-lm-copy="${OFFER_URL}">Copy</button></span></div>
+        ${srcRows.length ? `<div style="display:grid;gap:8px">${srcRows.map(([k, c]) => `<div style="display:grid;grid-template-columns:110px 1fr 48px;gap:10px;align-items:center;font-size:13px"><span>${esc(LM_SOURCES[k] || k)}</span><span style="height:10px;background:var(--panel-2);border-radius:5px;overflow:hidden"><span style="display:block;height:100%;width:${(c / maxS * 100).toFixed(1)}%;background:var(--ice)"></span></span><span class="num" style="text-align:right">${num(c)}</span></div>`).join('')}</div>` : '<div class="empty">Sources show here once leads come in.</div>'}
+      </section>
+      <section class="panel"><div class="panel-head"><h2>All leads</h2><span class="note">Click a lead for details</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
+          <input class="input" id="lm-q" type="search" placeholder="Search name, email, phone or campaign" value="${esc(f.q || '')}" style="max-width:300px" aria-label="Search leads">
+          <select class="input" id="lm-src" style="max-width:160px" aria-label="Source">${srcOpts}</select>
+          <select class="input" id="lm-st" style="max-width:150px" aria-label="Status">${stOpts}</select>
+          <span style="flex:1"></span><button class="btn" type="button" data-lm-csv="1">Download CSV</button></div>
+        <div class="tbl-wrap"><table><thead><tr><th>Lead</th><th>Phone</th><th>Source</th><th>Status</th><th>Location</th><th class="num">Added</th></tr></thead><tbody id="lm-body">${lmLeadRows()}</tbody></table></div>
+      </section>`;
+  }
+  function lmCsv() {
+    const cols = ['created_at', 'first_name', 'last_name', 'email', 'phone', 'source', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'status', 'sms_opt_in', 'member_at', 'landing_url'];
+    const q = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const rows = [cols.concat(['location', 'partner']).join(',')].concat(lmFiltered().map(l => cols.map(c => q(l[c])).concat([q(l.spa && l.spa.name), q(l.partner && l.partner.name)]).join(',')));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
+    a.download = 'rkvr-leads-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  /* ----- Nurture drips ----- */
+  function lmDraft(d) {
+    state.lmD = state.lmD || {};
+    if (!state.lmD[d.id]) state.lmD[d.id] = { name: d.name, spa_id: d.spa_id, sources: (d.sources || []).slice(), send_start_hour: d.send_start_hour, send_end_hour: d.send_end_hour, send_days: (d.send_days || []).slice(),
+      steps: (d.steps || []).slice().sort((a, b) => a.position - b.position).map(s => ({ wait_days: s.wait_days, template_id: s.template_id })) };
+    return state.lmD[d.id];
+  }
+  function lmResendBanner() {
+    const i = state.lm.info || {};
+    if (i.error) return `<div class="banner banner-warn"><span>Couldn’t check the email service: ${esc(i.error)}</span></div>`;
+    return i.configured ? `<div class="banner banner-ice"><span>Sending from <b>${esc(i.from)}</b> through Resend. Emails go out only while a drip is on, inside its sending hours.</span></div>`
+      : `<div class="banner banner-warn"><span><b>Resend isn’t connected yet.</b> You can set everything up and switch drips on, but no email goes out until it’s connected. Leads wait in the drip and start when it is.</span></div>`;
+  }
+  function lmNurture() {
+    const lm = state.lm, ro = lmEdit() ? '' : 'disabled';
+    const tOpts = sel => lm.templates.map(t => `<option value="${t.id}" ${t.id === sel ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+    const hOpts = (sel, from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i).map(h => `<option value="${h}" ${h === sel ? 'selected' : ''}>${hourLabel(h)}</option>`).join('');
+    const panels = lm.drips.map(d => {
+      const dr = lmDraft(d), en = lm.enroll.filter(e => e.drip_id === d.id);
+      const cnt = s => en.filter(e => e.status === s).length;
+      let day = 0;
+      const steps = dr.steps.map((s, i) => {
+        day += +s.wait_days || 0;
+        return `<div style="display:grid;grid-template-columns:92px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)">
+          <div><b>Email ${i + 1}</b><div class="cell-sub">Day ${day}</div></div>
+          <select class="input" data-lm-step="${d.id}" data-i="${i}" data-k="template_id" aria-label="Template for email ${i + 1}" ${ro}>${tOpts(s.template_id)}</select>
+          <label class="cell-sub" style="display:flex;gap:6px;align-items:center;white-space:nowrap">${i === 0 ? 'Send' : 'Wait'} <input class="input input-sm" type="number" min="0" max="365" value="${s.wait_days}" data-lm-step="${d.id}" data-i="${i}" data-k="wait_days" style="width:64px" aria-label="Days to wait before email ${i + 1}" ${ro}> ${i === 0 ? 'days after they sign up' : 'days after the last email'}</label>
+          <span style="display:flex;gap:4px">${lmEdit() ? `<button class="btn btn-sm" type="button" data-lm-up="${d.id}" data-i="${i}" aria-label="Move email ${i + 1} up" ${i ? '' : 'disabled'}>↑</button><button class="btn btn-sm" type="button" data-lm-rm="${d.id}" data-i="${i}" aria-label="Remove email ${i + 1}" ${dr.steps.length > 1 ? '' : 'disabled'}>Remove</button>` : ''}<button class="btn btn-sm" type="button" data-lm-open-t="${s.template_id}">Edit email</button></span></div>`;
+      }).join('');
+      const srcBtns = Object.keys(LM_SOURCES).map(k => `<button type="button" aria-pressed="${dr.sources.includes(k)}" data-lm-src="${d.id}" data-k="${k}" ${ro}>${LM_SOURCES[k]}</button>`).join('');
+      const dayBtns = DAYS.map((n, i) => `<button type="button" aria-pressed="${dr.send_days.includes(i)}" data-lm-day="${d.id}" data-k="${i}" ${ro}>${n}</button>`).join('');
+      const spaOpts = `<option value="">Leads for any location</option>` + lm.spas.map(s => `<option value="${s.id}" ${s.id === dr.spa_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+      const st = d.status === 'active' ? '<span class="st st-good">On</span>' : d.status === 'paused' ? '<span class="st st-warn">Paused</span>' : '<span class="st st-off">Draft, off</span>';
+      const asking = state.lmAsk === d.id;
+      const control = !lmEdit() ? '' : d.status === 'active' ? `<button class="btn" type="button" data-lm-pause="${d.id}">Pause</button>`
+        : asking ? `<span class="cell-sub">Who should get it?</span><button class="btn btn-primary" type="button" data-lm-on="${d.id}" data-k="new">New leads from now on</button><button class="btn" type="button" data-lm-on="${d.id}" data-k="30">Also leads from the last 30 days</button><button class="linkish" type="button" data-lm-ask="">Cancel</button>`
+        : `<button class="btn btn-primary" type="button" data-lm-${d.enroll_since ? 'on' : 'ask'}="${d.id}" data-k="resume">${d.enroll_since ? 'Turn back on' : 'Turn on'}</button>`;
+      return `<section class="panel" style="margin-bottom:16px">
+        <div class="panel-head"><h2 style="display:flex;gap:10px;align-items:center">${esc(d.name)} ${st}</h2><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${control}</span></div>
+        <div class="kpis" style="margin-bottom:14px">${kpi('In it now', num(cnt('active')), 'Leads still getting emails')}${kpi('Finished', num(cnt('done')), 'Got every email')}${kpi('Left early', num(cnt('exited')), 'Joined, unsubscribed or closed')}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 20px">
+          <div class="form-row"><label for="lm-dn-${d.id}">Name</label><input class="input" id="lm-dn-${d.id}" value="${esc(dr.name)}" data-lm-dd="${d.id}" data-k="name" ${ro}></div>
+          <div class="form-row"><label for="lm-ds-${d.id}">Leads for</label><select class="input" id="lm-ds-${d.id}" data-lm-dd="${d.id}" data-k="spa_id" ${ro}>${spaOpts}</select></div>
+          <div class="form-row"><span class="label">Sending hours (location’s time)</span><div style="display:flex;gap:8px;align-items:center"><select class="input" data-lm-dd="${d.id}" data-k="send_start_hour" aria-label="Start sending at" ${ro}>${hOpts(dr.send_start_hour, 0, 23)}</select><span>to</span><select class="input" data-lm-dd="${d.id}" data-k="send_end_hour" aria-label="Stop sending at" ${ro}>${hOpts(dr.send_end_hour, 1, 24)}</select></div></div>
+          <div class="form-row"><span class="label">Sending days</span><div class="seg">${dayBtns}</div></div>
+          <div class="form-row" style="grid-column:1/-1"><span class="label">Only leads from <span class="cell-sub">(none picked = every source)</span></span><div class="seg">${srcBtns}</div></div>
+        </div>
+        <h3 style="margin:18px 0 4px;font-size:14px">Emails, in order</h3>${steps}
+        ${lmEdit() ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center"><button class="btn" type="button" data-lm-add="${d.id}">+ Add an email</button><span style="flex:1"></span>${d.status !== 'active' ? `<button class="linkish" type="button" data-lm-ddel="${d.id}">Delete this drip</button>` : ''}<button class="btn btn-primary" type="button" data-lm-save="${d.id}">Save changes</button></div>` : ''}
+      </section>`;
+    }).join('');
+    const sends = lm.sends.length ? lm.sends.map(s => `<div class="log-row"><span><span class="st ${s.status === 'sent' ? 'st-good' : s.status === 'failed' ? 'st-bad' : 'st-off'}">${esc(s.status)}</span> <b>${esc(s.subject || '')}</b> · ${esc(s.to_email)}${s.kind === 'test' ? ' · test' : s.step ? ' · email ' + s.step : ''}${s.error ? `<span class="cell-sub" style="display:block">${esc(s.error)}</span>` : ''}</span><time class="cell-sub">${relTime(s.created_at)}</time><span></span></div>`).join('') : '<div class="empty">No emails sent yet.</div>';
+    return lmResendBanner() + (panels || '<section class="panel"><div class="empty">No nurture drips yet.</div></section>')
+      + (lmEdit() ? `<div style="margin:0 0 16px"><button class="btn" type="button" data-lm-newdrip="1">+ New nurture drip</button></div>` : '')
+      + `<section class="panel"><div class="panel-head"><h2>Recent emails</h2><span class="note">Last 30</span></div>${sends}</section>`;
+  }
+
+  /* ----- Templates ----- */
+  function lmTemplates() {
+    const lm = state.lm, t = state.lmT || {}, ro = lmEdit() ? '' : 'disabled';
+    const used = id => lm.drips.filter(d => (d.steps || []).some(s => s.template_id === id)).map(d => d.name);
+    const list = lm.templates.map(x => `<button type="button" class="btn" style="justify-content:flex-start;text-align:left;width:100%;${x.id === t.id ? 'border-color:var(--accent)' : ''}" data-lm-t="${x.id}"><span><b>${esc(x.name)}</b><span class="cell-sub" style="display:block">${esc(x.subject)}</span></span></button>`).join('');
+    const linkVal = t.button_url || '{{join_link}}';
+    const isPreset = LM_LINKS.some(l => l[0] === linkVal);
+    const usedBy = t.id ? used(t.id) : [];
+    return lmResendBanner() + `<div style="display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:16px;align-items:start">
+      <section class="panel"><div class="panel-head"><h2>Templates</h2></div><div style="display:grid;gap:8px">${list || '<div class="empty">No templates yet.</div>'}</div>
+        ${lmEdit() ? `<button class="btn" type="button" data-lm-newt="1" style="margin-top:12px;width:100%">+ New template</button>` : ''}</section>
+      <section class="panel">${!t.subject && !t.id && !state.lmTNew ? '<div class="empty">Pick a template.</div>' : `
+        <div class="panel-head"><h2>${t.id ? 'Edit template' : 'New template'}</h2><span class="note">${usedBy.length ? 'Used in: ' + usedBy.map(esc).join(', ') : t.id ? 'Not used in a drip yet' : ''}</span></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start" class="lm-ed">
+          <div style="display:grid;gap:10px">
+            <div class="form-row"><label for="lm-tn">Template name <span class="cell-sub">(only HQ sees this)</span></label><input class="input" id="lm-tn" data-lm-tf="name" value="${esc(t.name || '')}" ${ro}></div>
+            <div class="form-row"><label for="lm-ts">Subject line</label><input class="input" id="lm-ts" data-lm-tf="subject" value="${esc(t.subject || '')}" ${ro}></div>
+            <div class="form-row"><label for="lm-tp">Preview text <span class="cell-sub">(shown after the subject in the inbox)</span></label><input class="input" id="lm-tp" data-lm-tf="preheader" value="${esc(t.preheader || '')}" ${ro}></div>
+            <div class="form-row"><span class="label">Design</span><div class="seg"><button type="button" aria-pressed="${t.mode !== 'html'}" data-lm-mode="simple" ${ro}>RKVR layout</button><button type="button" aria-pressed="${t.mode === 'html'}" data-lm-mode="html" ${ro}>Upload my own HTML</button></div></div>
+            ${t.mode === 'html' ? `
+              <div class="form-row"><label for="lm-tfile">HTML file</label><input id="lm-tfile" type="file" accept=".html,.htm,text/html" ${ro}><span class="cell-sub">Or paste it below. We add an unsubscribe link and RKVR’s address if yours doesn’t have one.</span></div>
+              <div class="form-row"><label for="lm-th">HTML</label><textarea class="input" id="lm-th" data-lm-tf="html" style="min-height:260px;font-family:ui-monospace,Menlo,monospace;font-size:12px" ${ro}>${esc(t.html || '')}</textarea></div>`
+            : `
+              <div class="form-row"><label for="lm-thl">Headline</label><input class="input" id="lm-thl" data-lm-tf="headline" value="${esc(t.headline || '')}" ${ro}></div>
+              <div class="form-row"><label for="lm-tb">Message</label><textarea class="input" id="lm-tb" data-lm-tf="body" style="min-height:240px" ${ro}>${esc(t.body || '')}</textarea>
+                <span class="cell-sub">Blank line = new paragraph · start a line with “- ” for a bullet · **bold** · [link text](https://…)</span></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <div class="form-row"><label for="lm-tbl">Button text <span class="cell-sub">(blank = no button)</span></label><input class="input" id="lm-tbl" data-lm-tf="button_label" value="${esc(t.button_label || '')}" ${ro}></div>
+                <div class="form-row"><label for="lm-tbu">Button goes to</label><select class="input" id="lm-tbu" ${ro}>${LM_LINKS.map(l => `<option value="${l[0]}" ${l[0] === linkVal ? 'selected' : ''}>${l[1]}</option>`).join('')}<option value="custom" ${isPreset ? '' : 'selected'}>Another web address…</option></select></div>
+              </div>
+              ${isPreset ? '' : `<div class="form-row"><label for="lm-tbc">Web address</label><input class="input" id="lm-tbc" data-lm-tf="button_url" value="${esc(linkVal === 'custom' ? 'https://' : linkVal)}" ${ro}></div>`}`}
+            <details style="font-size:12.5px"><summary style="cursor:pointer">Personalize with {{fields}}</summary><div style="display:grid;gap:4px;margin-top:8px">${LM_FIELDS.map(f => `<div><code>{{${f[0]}}}</code> <span class="cell-sub">${f[1]}</span></div>`).join('')}</div></details>
+            ${lmEdit() ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><button class="btn btn-primary" type="button" data-lm-tsave="1">Save template</button>${t.id ? `<button class="btn" type="button" data-lm-tdup="1">Duplicate</button>${usedBy.length ? '' : '<button class="linkish" type="button" data-lm-tdel="1">Delete</button>'}` : ''}</div>
+            <form id="lm-test" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding-top:12px;margin-top:4px"><label for="lm-tto" class="cell-sub">Send a test to</label><input class="input" id="lm-tto" type="email" required style="max-width:240px" value="${esc(state.lmTo || (window.RKVR_CLOUD.profile && window.RKVR_CLOUD.profile.email) || '')}"><button class="btn" type="submit">Send test</button></form>` : ''}
+          </div>
+          <div><div class="cell-sub" style="margin-bottom:6px">Preview · <span id="lm-psub">${esc(t.subject || '')}</span></div>
+            <iframe id="lm-prev" title="Email preview" style="width:100%;height:640px;border:1px solid var(--line);border-radius:8px;background:#EEF0F2" sandbox=""></iframe></div>
+        </div>`}</section></div>`;
+  }
+  let lmPrevTimer = null, lmPrevSeq = 0;
+  function lmPreview(now) {
+    clearTimeout(lmPrevTimer);
+    lmPrevTimer = setTimeout(async () => {
+      const f = $('#lm-prev'); if (!f || !state.lmT) return;
+      const seq = ++lmPrevSeq;
+      try {
+        const r = await window.RKVR_CLOUD.callFn('email-admin', { preview: state.lmT });
+        if (seq !== lmPrevSeq) return;
+        const g = $('#lm-prev'); if (g) g.srcdoc = r.html;
+        const s = $('#lm-psub'); if (s) s.textContent = r.subject;
+      } catch (e) { const g = $('#lm-prev'); if (g) g.srcdoc = '<p style="font:14px sans-serif;padding:20px">Preview unavailable: ' + esc(e.message) + '</p>'; }
+    }, now ? 0 : 500);
+  }
+
+  /* ----- Lead sources / partners ----- */
+  function lmPartners() {
+    const lm = state.lm;
+    const rows = lm.partners.map(p => `<tr><td><div class="cell-main">${esc(p.name)}</div><div class="cell-sub">Key ${esc(p.key_prefix)}…</div></td><td class="num">${num(p.lead_count)}</td><td>${p.last_used_at ? relTime(p.last_used_at) : 'Not yet'}</td>
+      <td>${p.revoked_at ? '<span class="st st-off">Revoked</span>' : '<span class="st st-good">Active</span>'}</td><td class="num">${p.revoked_at || !lmEdit() ? '' : `<button class="btn btn-sm" type="button" data-lm-revoke="${p.id}">Revoke</button>`}</td></tr>`).join('');
+    const nk = state.lmNewKey;
+    const ex = OFFER_URL + '?utm_source=tiktok&utm_campaign=founding-dec';
+    return `<section class="panel" style="margin-bottom:16px"><div class="panel-head"><h2>1 · The offer page</h2><span class="note">Ads can link here</span></div>
+        <p style="margin:0 0 10px"><a href="${OFFER_URL}" target="_blank" rel="noopener"><b>${OFFER_URL}</b></a> <button class="linkish" type="button" data-lm-copy="${OFFER_URL}">Copy</button></p>
+        <p class="cell-sub" style="margin:0 0 6px">Ask the firm to add tracking tags to each ad’s link, so HQ shows which ad brought each lead in. For example:</p>
+        <p style="margin:0"><code style="word-break:break-all">${esc(ex)}</code> <button class="linkish" type="button" data-lm-copy="${esc(ex)}">Copy</button></p>
+        <p class="cell-sub" style="margin:8px 0 0">utm_source = the platform (tiktok, facebook, instagram, google) · utm_campaign = their campaign name · utm_content = the ad. TikTok, Facebook and Google click IDs are picked up automatically.</p></section>
+      <section class="panel" style="margin-bottom:16px"><div class="panel-head"><h2>2 · Direct feed from the firm’s ad platforms</h2><span class="note">Facebook/Instagram lead forms, TikTok lead forms, Google lead forms, Zapier</span></div>
+        <p style="margin:0 0 8px">Give the firm this address and a key from below. Each lead they send lands in Leads and starts the nurture emails.</p>
+        <p style="margin:0 0 8px"><code style="word-break:break-all">${INTAKE_URL}</code> <button class="linkish" type="button" data-lm-copy="${INTAKE_URL}">Copy</button></p>
+        <details style="font-size:12.5px"><summary style="cursor:pointer">Setup notes for the firm</summary><div style="display:grid;gap:6px;margin-top:8px;line-height:1.5">
+          <div><b>Method:</b> POST, JSON or form fields. <b>Key:</b> header <code>X-RKVR-Key</code>, or <code>?key=</code> on the address. For Google lead forms, paste the key into the form’s webhook “Key” field.</div>
+          <div><b>Fields:</b> <code>email</code> (required), <code>first_name</code> + <code>last_name</code> or <code>full_name</code>, <code>phone</code>, <code>source</code> (tiktok, facebook, instagram, google), <code>campaign_name</code>, <code>ad_name</code>, <code>adset_name</code>. Facebook, TikTok and Google’s own field names work too.</div>
+          <div><b>Reply:</b> <code>200 {"ok":true}</code>. A repeat email updates the existing lead instead of making a duplicate.</div></div></details></section>
+      <section class="panel"><div class="panel-head"><h2>Partner keys</h2><span class="note">One per marketing firm. Revoke a key to stop it working.</span></div>
+        ${nk ? `<div class="banner banner-ice" style="display:block"><b>Key for ${esc(nk.name)}. Copy it now; it won’t be shown again.</b><div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><code style="font-size:13px;word-break:break-all">${esc(nk.key)}</code><button class="btn btn-sm" type="button" data-lm-copy="${esc(nk.key)}">Copy key</button><button class="linkish" type="button" data-lm-hidekey="1">Done</button></div><div class="cell-sub" style="margin-top:6px">Send it to the firm privately (not in a group chat or shared doc). If it leaks, revoke it and make a new one.</div></div>` : ''}
+        ${rows ? `<div class="tbl-wrap"><table><thead><tr><th>Partner</th><th class="num">Leads</th><th>Last lead</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">No partner keys yet.</div>'}
+        ${lmEdit() ? `<form id="lm-pform" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px"><label for="lm-pname" class="cell-sub">New key for</label><input class="input" id="lm-pname" required placeholder="Marketing firm name" style="max-width:240px"><button class="btn btn-primary" type="submit">Create key</button></form>` : ''}</section>`;
+  }
+
+  /* ----- actions ----- */
+  function lmMark(text) { toast(text); }
+  async function lmRest(path, opts) { return window.RKVR_CLOUD.rest(path, opts); }
+  async function lmSaveDrip(id) {
+    const dr = state.lmD[id];
+    if (!dr.name.trim()) { toast('Give the drip a name.'); return; }
+    if (dr.send_end_hour <= dr.send_start_hour) { toast('The sending hours end before they start.'); return; }
+    if (!dr.send_days.length) { toast('Pick at least one sending day.'); return; }
+    try {
+      await lmRest('drips?id=eq.' + id, { method: 'PATCH', body: { name: dr.name.trim(), spa_id: dr.spa_id || null, sources: dr.sources, send_start_hour: +dr.send_start_hour, send_end_hour: +dr.send_end_hour, send_days: dr.send_days.slice().sort(), updated_at: new Date().toISOString() } });
+      await lmRest('drip_steps?on_conflict=drip_id,position', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: dr.steps.map((s, i) => ({ drip_id: id, position: i + 1, wait_days: Math.max(0, Math.min(365, parseInt(s.wait_days, 10) || 0)), template_id: s.template_id })) });
+      await lmRest('drip_steps?drip_id=eq.' + id + '&position=gt.' + dr.steps.length, { method: 'DELETE' });
+      delete state.lmD[id]; toast('Saved'); addLog('Changed the nurture drip ' + dr.name.trim()); lmLoad();
+    } catch (e) { toast(e.message); }
+  }
+  async function lmSetDrip(id, patch, msg) {
+    try { await lmRest('drips?id=eq.' + id, { method: 'PATCH', body: Object.assign({ updated_at: new Date().toISOString() }, patch) }); state.lmAsk = null; toast(msg); addLog(msg); lmLoad(); }
+    catch (e) { toast(e.message); }
+  }
+  async function lmSaveTemplate() {
+    const t = state.lmT;
+    if (!t.name || !t.name.trim() || !t.subject || !t.subject.trim()) { toast('A template needs a name and a subject line.'); return; }
+    if (t.mode === 'html' && !(t.html || '').trim()) { toast('Paste or upload the email’s HTML first.'); return; }
+    const body = { name: t.name.trim(), subject: t.subject.trim(), preheader: t.preheader || null, mode: t.mode === 'html' ? 'html' : 'simple', headline: t.headline || null, body: t.body || null,
+      button_label: t.button_label || null, button_url: t.button_url || '{{join_link}}', html: t.html || null, updated_at: new Date().toISOString() };
+    try {
+      if (t.id) await lmRest('email_templates?id=eq.' + t.id, { method: 'PATCH', body });
+      else { const r = await lmRest('email_templates', { method: 'POST', prefer: 'return=representation', body }); state.lmT = Object.assign({}, r[0]); }
+      state.lmTDirty = false; state.lmTNew = false; toast('Template saved'); addLog('Saved the email template ' + body.name); lmLoad();
+    } catch (e) { toast(e.message); }
+  }
+  async function lmHash(s) {
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+    return Array.from(new Uint8Array(d)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  function lmKey() {
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(32));
+    return 'rkvr_lk_' + Array.from(r, b => A[b % A.length]).join('');
+  }
+  async function lmCopy(text) {
+    try { await navigator.clipboard.writeText(text); toast('Copied'); }
+    catch (_) { window.prompt('Copy this:', text); }
+  }
+
+  document.addEventListener('click', async e => {
+    const t = e.target.closest('button, tr[data-lm-lead]');
+    if (!t || !t.closest('#main')) return;
+    const d = t.dataset;
+    if (d.lmView) { state.lmView = d.lmView; render(); if (d.lmView === 'templates') lmPreview(true); return; }
+    if (d.lmLead) { state.lmOpen = state.lmOpen === d.lmLead ? null : d.lmLead; $('#lm-body').innerHTML = lmLeadRows(); return; }
+    if (d.lmMore) { state.lmLim = (state.lmLim || 50) + 50; $('#lm-body').innerHTML = lmLeadRows(); return; }
+    if (d.lmCsv) { lmCsv(); return; }
+    if (d.lmCopy) { lmCopy(d.lmCopy); return; }
+    if (!lmEdit()) { if (d.lmT) { state.lmT = Object.assign({}, state.lm.templates.find(x => x.id === d.lmT)); render(); lmPreview(true); } else if (d.lmOpenT) { state.lmT = Object.assign({}, state.lm.templates.find(x => x.id === d.lmOpenT)); state.lmView = 'templates'; render(); lmPreview(true); } return; }
+    if (d.lmClose || d.lmReopen) {
+      const id = d.lmClose || d.lmReopen;
+      try { await lmRest('leads?id=eq.' + id, { method: 'PATCH', body: { status: d.lmClose ? 'closed' : 'new' } });
+        if (d.lmClose) await lmRest('drip_enrollments?lead_id=eq.' + id + '&status=eq.active', { method: 'PATCH', body: { status: 'exited', exit_reason: 'closed' } });
+        toast(d.lmClose ? 'Lead closed. No more emails.' : 'Lead reopened'); lmLoad(); } catch (err) { toast(err.message); }
+      return;
+    }
+    if (d.lmDel) {
+      if (!confirmTwice(t, 'Click again to delete')) return;
+      try { await lmRest('leads?id=eq.' + d.lmDel, { method: 'DELETE' }); state.lmOpen = null; toast('Lead deleted'); lmLoad(); } catch (err) { toast(err.message); }
+      return;
+    }
+    // drips
+    const dr = id => lmDraft(state.lm.drips.find(x => x.id === id));
+    if (d.lmSrc) { const x = dr(d.lmSrc); x.sources = x.sources.includes(d.k) ? x.sources.filter(s => s !== d.k) : x.sources.concat(d.k); render(); return; }
+    if (d.lmDay) { const x = dr(d.lmDay), n = +d.k; x.send_days = x.send_days.includes(n) ? x.send_days.filter(s => s !== n) : x.send_days.concat(n); render(); return; }
+    if (d.lmUp) { const x = dr(d.lmUp), i = +d.i; [x.steps[i - 1], x.steps[i]] = [x.steps[i], x.steps[i - 1]]; render(); return; }
+    if (d.lmRm) { const x = dr(d.lmRm); x.steps.splice(+d.i, 1); render(); return; }
+    if (d.lmAdd) { const x = dr(d.lmAdd); x.steps.push({ wait_days: 3, template_id: (state.lm.templates[0] || {}).id }); render(); return; }
+    if (d.lmSave) { t.disabled = true; await lmSaveDrip(d.lmSave); return; }
+    if (d.lmAsk !== undefined) { state.lmAsk = d.lmAsk || null; render(); return; }
+    if (d.lmOn) {
+      const patch = { status: 'active' };
+      if (d.k === 'new') patch.enroll_since = new Date().toISOString();
+      if (d.k === '30') patch.enroll_since = new Date(Date.now() - 30 * 864e5).toISOString();
+      const name = (state.lm.drips.find(x => x.id === d.lmOn) || {}).name;
+      lmSetDrip(d.lmOn, patch, 'Turned on the nurture drip ' + name); return;
+    }
+    if (d.lmPause) { lmSetDrip(d.lmPause, { status: 'paused' }, 'Paused the nurture drip ' + (state.lm.drips.find(x => x.id === d.lmPause) || {}).name); return; }
+    if (d.lmDdel) {
+      if (!confirmTwice(t, 'Click again to delete the drip')) return;
+      try { await lmRest('drips?id=eq.' + d.lmDdel, { method: 'DELETE' }); toast('Drip deleted'); lmLoad(); } catch (err) { toast(err.message); }
+      return;
+    }
+    if (d.lmNewdrip) {
+      const first = state.lm.templates[0], mv = state.lm.spas.find(s => s.status === 'open') || state.lm.spas[0];
+      if (!first) { toast('Make an email template first.'); return; }
+      try { const r = await lmRest('drips', { method: 'POST', prefer: 'return=representation', body: { name: 'New nurture drip', spa_id: mv ? mv.id : null, status: 'draft' } });
+        await lmRest('drip_steps', { method: 'POST', prefer: 'return=minimal', body: { drip_id: r[0].id, position: 1, wait_days: 0, template_id: first.id } });
+        toast('Drip added. It’s off until you turn it on.'); lmLoad(); } catch (err) { toast(err.message); }
+      return;
+    }
+    // templates
+    if (d.lmT || d.lmOpenT) {
+      if (state.lmTDirty && !confirmTwice(t, 'Unsaved changes. Click again to leave')) return;
+      state.lmT = Object.assign({}, state.lm.templates.find(x => x.id === (d.lmT || d.lmOpenT))); state.lmTDirty = false; state.lmTNew = false;
+      if (d.lmOpenT) state.lmView = 'templates';
+      render(); lmPreview(true); return;
+    }
+    if (d.lmNewt) { state.lmT = { name: '', subject: '', preheader: '', mode: 'simple', headline: '', body: 'Hi {{first_name}},\n\n', button_label: 'Join RKVR Unlimited', button_url: '{{join_link}}' }; state.lmTNew = true; state.lmTDirty = true; render(); lmPreview(true); return; }
+    if (d.lmTdup) { const c = Object.assign({}, state.lmT); delete c.id; c.name = (c.name || '') + ' (copy)'; state.lmT = c; state.lmTNew = true; state.lmTDirty = true; render(); lmPreview(true); toast('Copy made. Save to keep it.'); return; }
+    if (d.lmMode) { state.lmT.mode = d.lmMode; state.lmTDirty = true; render(); lmPreview(true); return; }
+    if (d.lmTsave) { lmSaveTemplate(); return; }
+    if (d.lmTdel) {
+      if (!confirmTwice(t, 'Click again to delete the template')) return;
+      try { await lmRest('email_templates?id=eq.' + state.lmT.id, { method: 'DELETE' }); state.lmT = null; toast('Template deleted'); lmLoad(); } catch (err) { toast(err.message); }
+      return;
+    }
+    // partners
+    if (d.lmRevoke) {
+      if (!confirmTwice(t, 'Click again to revoke')) return;
+      try { await lmRest('lead_partners?id=eq.' + d.lmRevoke, { method: 'PATCH', body: { revoked_at: new Date().toISOString() } }); toast('Key revoked'); addLog('Revoked a lead partner key'); lmLoad(); } catch (err) { toast(err.message); }
+      return;
+    }
+    if (d.lmHidekey) { state.lmNewKey = null; render(); return; }
+  });
+  // "Click again to …": a second click within 4 seconds confirms
+  function confirmTwice(btn, label) {
+    if (btn.dataset.armed) return true;
+    const was = btn.textContent; btn.dataset.armed = '1'; btn.textContent = label;
+    setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = was; } }, 4000);
+    return false;
+  }
+  document.addEventListener('input', e => {
+    const d = e.target.dataset || {};
+    if (e.target.id === 'lm-q') { state.lmF = Object.assign({}, state.lmF, { q: e.target.value }); state.lmLim = 50; $('#lm-body').innerHTML = lmLeadRows(); return; }
+    if (d.lmTf && state.lmT) { state.lmT[d.lmTf] = e.target.value; state.lmTDirty = true; lmPreview(); return; }
+    if (d.lmDd && d.k === 'name') { lmDraft(state.lm.drips.find(x => x.id === d.lmDd)).name = e.target.value; return; }
+    if (d.lmStep && d.k === 'wait_days') { lmDraft(state.lm.drips.find(x => x.id === d.lmStep)).steps[+d.i].wait_days = e.target.value; return; }
+    if (e.target.id === 'lm-tto') state.lmTo = e.target.value;
+  });
+  document.addEventListener('change', e => {
+    const d = e.target.dataset || {};
+    if (e.target.id === 'lm-src' || e.target.id === 'lm-st') { state.lmF = Object.assign({}, state.lmF, { [e.target.id === 'lm-src' ? 'source' : 'status']: e.target.value }); state.lmLim = 50; $('#lm-body').innerHTML = lmLeadRows(); return; }
+    if (d.lmDd && d.k !== 'name') { const x = lmDraft(state.lm.drips.find(y => y.id === d.lmDd)); x[d.k] = d.k === 'spa_id' ? e.target.value : +e.target.value; return; }
+    if (d.lmStep) { const x = lmDraft(state.lm.drips.find(y => y.id === d.lmStep)); x.steps[+d.i][d.k] = e.target.value; return; }   // no redraw here: it would swallow the next click
+    if (e.target.id === 'lm-tbu') { state.lmT.button_url = e.target.value === 'custom' ? 'https://' : e.target.value; state.lmTDirty = true; render(); lmPreview(true); return; }
+    if (e.target.id === 'lm-tfile' && e.target.files && e.target.files[0]) {
+      const f = e.target.files[0];
+      if (f.size > 500000) { toast('That file is over 500 KB. Email HTML should be much smaller.'); return; }
+      f.text().then(txt => { state.lmT.html = txt; state.lmT.mode = 'html'; state.lmTDirty = true; render(); lmPreview(true); toast('HTML loaded. Save to keep it.'); });
+    }
+  });
+  document.addEventListener('submit', async e => {
+    if (e.target.id === 'lm-test') {
+      e.preventDefault();
+      const b = e.target.querySelector('button'), to = $('#lm-tto').value.trim();
+      b.disabled = true; b.textContent = 'Sending…';
+      try { await window.RKVR_CLOUD.callFn('email-admin', { test: { template: state.lmT, to } }); toast('Test sent to ' + to); }
+      catch (err) { toast(err.message); }
+      b.disabled = false; b.textContent = 'Send test'; return;
+    }
+    if (e.target.id === 'lm-pform') {
+      e.preventDefault();
+      const name = $('#lm-pname').value.trim(); if (!name) return;
+      const key = lmKey();
+      try {
+        await lmRest('lead_partners', { method: 'POST', prefer: 'return=minimal', body: { name, key_prefix: key.slice(0, 12), key_hash: await lmHash(key), created_by: (window.RKVR_CLOUD.profile || {}).id || null } });
+        state.lmNewKey = { name, key }; addLog('Created a lead partner key for ' + name); lmLoad();
+      } catch (err) { toast(err.message); }
+    }
+  });
+
+  function renderCampaigns(tabs) {
     const mk = state.mk, r = mkReach(), rules = mkRules();
     const camps = allCampaigns();
     const sent = camps.filter(c => c.status === 'Sent');
@@ -1512,7 +1935,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
 
     const ruleSw = (k, name, desc) => `<div class="flag"><div class="flag-text"><div class="flag-name">${name}</div><div class="flag-desc">${desc}</div></div><span class="flag-state">${rules[k] ? 'On' : 'Off'}</span><button class="switch" role="switch" aria-checked="${!!rules[k]}" aria-label="${esc(name)}" data-mkrule="${k}" ${ro}></button></div>`;
 
-    return head('Marketing', 'Send network campaigns to clients across RKVR, and set the rules owners follow when they message their own clients.') + `${isLive() ? '<div class="banner banner-ice"><span><b>Sample data on this page.</b> Campaigns aren’t connected to texting and email yet, so these are examples.</span></div>' : ''}
+    return head('Marketing', 'Send network campaigns to clients across RKVR, and set the rules owners follow when they message their own clients.') + (tabs || '') + `${isLive() ? '<div class="banner banner-ice"><span><b>Sample data on this page.</b> Campaigns aren’t connected to texting and email yet, so these are examples.</span></div>' : ''}
       ${flagOn('marketing') ? '' : '<div class="banner banner-warn"><span><b>Integrated marketing is off.</b> Owners can’t send campaigns from RKVR Pro. Network campaigns from HQ still go out. Turn it on in Controls.</span></div>'}
       ${state.mode === 'readonly' ? '<div class="banner banner-warn"><span><b>View only.</b> Only RKVR admins with edit access can send campaigns or change owner rules.</span></div>' : ''}
       <div class="kpis">
