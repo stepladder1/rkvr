@@ -1735,7 +1735,7 @@ revoke all on function public.capture_lead(jsonb), public.sync_leads(), public.e
 grant execute on function public.capture_lead(jsonb), public.sync_leads(), public.enroll_leads(), public.unsubscribe_lead(uuid) to service_role;
 
 -- ---------- starter templates and the Mission Valley drip (off until HQ switches it on) ----------
-do $$
+do $seed$
 declare
   t1 uuid; t2 uuid; t3 uuid; t4 uuid; t5 uuid; d uuid; mv uuid;
 begin
@@ -1743,36 +1743,146 @@ begin
   select id into mv from public.spas where slug = 'mission-valley';
 
   insert into public.email_templates (name, subject, preheader, headline, body, button_label, button_url) values
-  ('1 · Founding offer', 'Your RKVR founding rate: $99 a month', 'Unlimited recovery at RKVR {{location}}.',
-   'Recovery, unlimited.',
-   E'Hi {{first_name}},\n\nThanks for your interest in RKVR {{location}}. We''re a recovery and wellness spa, and our founding members get unlimited recovery services for **$99 a month**.\n\nUnlimited covers:\n- Whole-body and localized cryotherapy\n- Full-body red light and infrared sauna\n- Compression therapy\n- Massage chair\n\nJoin by December 31 and keep $99 for as long as you stay. After that, RKVR Unlimited is $129 a month.',
-   'Claim the founding rate', '{{join_link}}') returning id into t1;
+  ($q$1 · Free session saved$q$, $q$Your free RKVR session is saved$q$, $q$Booking opens February 1. Here’s what to expect.$q$,
+   $q$Your first session is on us.$q$,
+   $q$Hi {{first_name}},
+
+Thanks for claiming your free session at RKVR {{location}}. It’s saved under this email address.
+
+Here’s how it works:
+- **Booking opens February 1, 2027.** We’ll email you that morning.
+- **Pick any room:** cryotherapy, red light, compression or the massage chairs.
+- **No card needed.** New guests 18+, one per person. You’ll sign a waiver and complete a quick health screening first.
+
+Want unlimited? Founding members get every room, as often as they like, for **$99 a month**, and pay nothing until we open.$q$,
+   $q$See the four rooms$q$, $q${{services_link}}$q$) returning id into t1;
 
   insert into public.email_templates (name, subject, preheader, headline, body, button_label, button_url) values
-  ('2 · Your first visit', 'What a visit to RKVR looks like', 'Book, check in, recover. Here''s how it works.',
-   'Your first visit, step by step',
-   E'Hi {{first_name}},\n\nNew to recovery? Here''s how a visit to RKVR {{location}} works:\n\n- **Book in the app or online.** Pick up to 3 services and a time that suits you.\n- **Check in** on the iPad when you arrive, or from your phone.\n- **Recover.** Our team walks you through each service.\n- **Come back whenever you like.** Members book again without paying per visit.\n\nYou''ll find us at {{address}}.',
-   'See the services', '{{services_link}}') returning id into t2;
+  ($q$2 · Inside the four rooms$q$, $q$Inside RKVR: four rooms, one membership$q$, $q$Cold, light, pressure and massage.$q$,
+   $q$Four rooms. One membership.$q$,
+   $q$Hi {{first_name}},
+
+Here’s what’s waiting for you at RKVR {{location}}:
+
+- **Whole-body cryotherapy (2–3 minutes).** Dry, sub-zero air, down to −115°F. No ice bath, no water. Gloves, socks and slippers provided.
+- **Red light (10–20 minutes).** A private booth between two full-height panels of warm red and near-infrared light. Goggles provided.
+- **Compression (20–30 minutes).** Recline in a zero-gravity chair while air boots fill and release in waves. Fully clothed.
+- **Massage chairs (15–20 minutes).** Full-body programs for your back, neck, shoulders and legs.
+
+Your free session works in any of them.$q$,
+   $q$Take the tour$q$, $q${{tour_link}}$q$) returning id into t2;
 
   insert into public.email_templates (name, subject, preheader, headline, body, button_label, button_url) values
-  ('3 · How Unlimited works', 'How RKVR Unlimited works', 'One price, unlimited recovery services.',
-   'One price. Unlimited recovery.',
-   E'Hi {{first_name}},\n\nRKVR Unlimited is simple:\n\n- **$99 a month** at the founding rate ($129 after December 31)\n- **Unlimited recovery services:** cryotherapy, red light, infrared sauna, compression and massage chair\n- **Up to 3 services per visit**\n- **IV drips and wellness visits** à la carte, only when you want them\n- **Billed monthly, cancel any time** from your account',
-   'Join RKVR Unlimited', '{{join_link}}') returning id into t3;
+  ($q$3 · How founding membership works$q$, $q$$99 now, $149 later: how founding membership works$q$, $q$Lock in the founding rate. Pay nothing until we open.$q$,
+   $q$$99 now. $149 later.$q$,
+   $q$Hi {{first_name}},
+
+Founding membership is the best price RKVR will offer:
+
+- **$99 a month, unlimited.** Every room, as often as you like.
+- **Pay nothing until we open.** Your first $99 is charged on opening day, then monthly.
+- **Your rate stays $99** for as long as your membership stays continuously active.
+- **After February 2027,** new members pay $149 a month.
+- **Cancel any time** with 30 days’ notice. Cancel within 5 business days of joining, or before your first charge, and you pay nothing.
+
+Come 3 times a week and it works out to about $7.62 a visit.$q$,
+   $q$Lock in $99 a month$q$, $q${{join_link}}$q$) returning id into t3;
 
   insert into public.email_templates (name, subject, preheader, headline, body, button_label, button_url) values
-  ('4 · Try one session', 'Not ready to join? Try one session', 'Book a single service and see how you feel.',
-   'Start with one session',
-   E'Hi {{first_name}},\n\nIf you''d like to try RKVR before you join, book a single service à la carte. Pay when you book or at your visit.\n\nWhen you''re ready, the founding rate is waiting: **$99 a month** for unlimited recovery.',
-   'Book a session', '{{book_link}}') returning id into t4;
+  ($q$4 · Not sure about unlimited?$q$, $q$Not sure about unlimited? Start free.$q$, $q$A free first session, $39 drop-ins and a $69 day pass.$q$,
+   $q$Try it your way.$q$,
+   $q$Hi {{first_name}},
+
+Unlimited isn’t for everyone on day one. Here are the other ways in:
+
+- **First session: free.** Any room, one per person. Yours is already saved.
+- **Single session: $39.** One session in the room of your choice.
+- **Day pass: $69.** Unlimited sessions in every room for 24 hours. Do all four.
+
+And if you love it, the founding rate of $99 a month is there until February 2027.$q$,
+   $q$See prices and passes$q$, $q${{join_link}}$q$) returning id into t4;
 
   insert into public.email_templates (name, subject, preheader, headline, body, button_label, button_url) values
-  ('5 · Last call', 'The $99 founding rate ends December 31', 'Lock in $99 a month for as long as you stay.',
-   'Last call for the founding rate',
-   E'Hi {{first_name}},\n\nA quick reminder: RKVR''s founding rate of **$99 a month** for unlimited recovery is available until December 31.\n\nJoin before then and you keep that price for as long as you stay. After that, RKVR Unlimited is $129 a month.',
-   'Lock in $99 a month', '{{join_link}}') returning id into t5;
+  ($q$5 · Lock in $99$q$, $q$Lock in $99 before it’s $149$q$, $q$The founding rate is offered until February 2027.$q$,
+   $q$The founding rate won’t last.$q$,
+   $q$Hi {{first_name}},
+
+A quick reminder: RKVR’s founding rate is **$99 a month** for unlimited recovery, and it’s offered until February 2027. After that, new members pay $149 a month.
+
+Join now and pay nothing until we open. Your rate stays $99 for as long as your membership stays continuously active.$q$,
+   $q$Lock in $99 a month$q$, $q${{join_link}}$q$) returning id into t5;
 
   insert into public.drips (name, spa_id, status) values ('Mission Valley founding members', mv, 'draft') returning id into d;
   insert into public.drip_steps (drip_id, position, wait_days, template_id) values
     (d, 1, 0, t1), (d, 2, 2, t2), (d, 3, 3, t3), (d, 4, 4, t4), (d, 5, 5, t5);
-end $$;
+end $seed$;
+
+
+-- ===== 20261202000013_nurture_new_offer.sql =====
+-- Nurture emails rewritten for the new RKVR offer (first session free, $99 founding until Feb 2027 then $149,
+-- nothing charged until opening, booking opens Feb 1 2027). Updates the five starter templates by name.
+
+update public.email_templates set name = $q$1 · Free session saved$q$, subject = $q$Your free RKVR session is saved$q$, preheader = $q$Booking opens February 1. Here’s what to expect.$q$, mode = 'simple',
+  headline = $q$Your first session is on us.$q$, body = $q$Hi {{first_name}},
+
+Thanks for claiming your free session at RKVR {{location}}. It’s saved under this email address.
+
+Here’s how it works:
+- **Booking opens February 1, 2027.** We’ll email you that morning.
+- **Pick any room:** cryotherapy, red light, compression or the massage chairs.
+- **No card needed.** New guests 18+, one per person. You’ll sign a waiver and complete a quick health screening first.
+
+Want unlimited? Founding members get every room, as often as they like, for **$99 a month**, and pay nothing until we open.$q$,
+  button_label = $q$See the four rooms$q$, button_url = $q${{services_link}}$q$, updated_at = now()
+ where name in ($q$1 · Founding offer$q$, $q$1 · Free session saved$q$);
+
+update public.email_templates set name = $q$2 · Inside the four rooms$q$, subject = $q$Inside RKVR: four rooms, one membership$q$, preheader = $q$Cold, light, pressure and massage.$q$, mode = 'simple',
+  headline = $q$Four rooms. One membership.$q$, body = $q$Hi {{first_name}},
+
+Here’s what’s waiting for you at RKVR {{location}}:
+
+- **Whole-body cryotherapy (2–3 minutes).** Dry, sub-zero air, down to −115°F. No ice bath, no water. Gloves, socks and slippers provided.
+- **Red light (10–20 minutes).** A private booth between two full-height panels of warm red and near-infrared light. Goggles provided.
+- **Compression (20–30 minutes).** Recline in a zero-gravity chair while air boots fill and release in waves. Fully clothed.
+- **Massage chairs (15–20 minutes).** Full-body programs for your back, neck, shoulders and legs.
+
+Your free session works in any of them.$q$,
+  button_label = $q$Take the tour$q$, button_url = $q${{tour_link}}$q$, updated_at = now()
+ where name in ($q$2 · Your first visit$q$, $q$2 · Inside the four rooms$q$);
+
+update public.email_templates set name = $q$3 · How founding membership works$q$, subject = $q$$99 now, $149 later: how founding membership works$q$, preheader = $q$Lock in the founding rate. Pay nothing until we open.$q$, mode = 'simple',
+  headline = $q$$99 now. $149 later.$q$, body = $q$Hi {{first_name}},
+
+Founding membership is the best price RKVR will offer:
+
+- **$99 a month, unlimited.** Every room, as often as you like.
+- **Pay nothing until we open.** Your first $99 is charged on opening day, then monthly.
+- **Your rate stays $99** for as long as your membership stays continuously active.
+- **After February 2027,** new members pay $149 a month.
+- **Cancel any time** with 30 days’ notice. Cancel within 5 business days of joining, or before your first charge, and you pay nothing.
+
+Come 3 times a week and it works out to about $7.62 a visit.$q$,
+  button_label = $q$Lock in $99 a month$q$, button_url = $q${{join_link}}$q$, updated_at = now()
+ where name in ($q$3 · How Unlimited works$q$, $q$3 · How founding membership works$q$);
+
+update public.email_templates set name = $q$4 · Not sure about unlimited?$q$, subject = $q$Not sure about unlimited? Start free.$q$, preheader = $q$A free first session, $39 drop-ins and a $69 day pass.$q$, mode = 'simple',
+  headline = $q$Try it your way.$q$, body = $q$Hi {{first_name}},
+
+Unlimited isn’t for everyone on day one. Here are the other ways in:
+
+- **First session: free.** Any room, one per person. Yours is already saved.
+- **Single session: $39.** One session in the room of your choice.
+- **Day pass: $69.** Unlimited sessions in every room for 24 hours. Do all four.
+
+And if you love it, the founding rate of $99 a month is there until February 2027.$q$,
+  button_label = $q$See prices and passes$q$, button_url = $q${{join_link}}$q$, updated_at = now()
+ where name in ($q$4 · Try one session$q$, $q$4 · Not sure about unlimited?$q$);
+
+update public.email_templates set name = $q$5 · Lock in $99$q$, subject = $q$Lock in $99 before it’s $149$q$, preheader = $q$The founding rate is offered until February 2027.$q$, mode = 'simple',
+  headline = $q$The founding rate won’t last.$q$, body = $q$Hi {{first_name}},
+
+A quick reminder: RKVR’s founding rate is **$99 a month** for unlimited recovery, and it’s offered until February 2027. After that, new members pay $149 a month.
+
+Join now and pay nothing until we open. Your rate stays $99 for as long as your membership stays continuously active.$q$,
+  button_label = $q$Lock in $99 a month$q$, button_url = $q${{join_link}}$q$, updated_at = now()
+ where name in ($q$5 · Last call$q$, $q$5 · Lock in $99$q$);

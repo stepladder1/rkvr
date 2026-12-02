@@ -3,9 +3,9 @@
 //   RESEND_API_KEY   re_… (secret)
 //   EMAIL_FROM       e.g.  RKVR <hello@rkvr-wellness.com>   (an address on the domain verified in Resend)
 //   EMAIL_REPLY_TO   optional, where replies go (e.g. hello@rkvr-wellness.com)
-//   SITE_URL         optional, the public website (default https://rkvr.netlify.app)
+//   SITE_URL         optional, the public website the email buttons go to (default: the new RKVR site)
 const env = k => (process.env[k] || '').trim();
-const SITE = () => (env('SITE_URL') || 'https://rkvr.netlify.app').replace(/\/$/, '');
+const SITE = () => (env('SITE_URL') || 'https://rkvr-full-scroll.netlify.app').replace(/\/$/, '');
 const FN = 'https://rkvr.netlify.app/.netlify/functions';   // where the unsubscribe function lives
 const configured = () => !!(env('RESEND_API_KEY') && env('EMAIL_FROM'));
 
@@ -25,9 +25,11 @@ function context(lead, spa, opts) {
     location: s.name || 'Mission Valley',
     address: [s.address, s.city && s.state ? s.city + ', ' + s.state + ' ' + (s.zip || '') : s.city].filter(Boolean).join(', ').trim() || '1640 Camino Del Rio N, Ste 206, San Diego, CA 92108',
     hours: s.hours || '',
-    join_link: SITE() + '/?' + utm + em + '#join',
-    book_link: SITE() + '/?' + utm + '#book',
-    services_link: SITE() + '/?' + utm + '#services',
+    join_link: SITE() + '/?' + utm + em + '#membership',        // founding membership and prices
+    book_link: SITE() + '/?' + utm + '#free',                   // claim / book the free session
+    services_link: SITE() + '/?' + utm + '#rooms',              // the four rooms
+    tour_link: SITE() + '/?' + utm,                             // the full scroll tour
+    offer_link: 'https://rkvr.netlify.app/offer/?' + utm,
     app_link: 'https://rkvrclient.netlify.app',
     website: SITE(),
     unsubscribe_link: lead && lead.unsub_token ? FN + '/email-unsubscribe?t=' + lead.unsub_token : SITE()

@@ -3,166 +3,302 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>RKVR Mission Valley · Unlimited recovery for $99 a month</title>
-<meta name="description" content="Founding members at RKVR Mission Valley get unlimited cryotherapy, red light, infrared sauna, compression and massage chair for $99 a month.">
-<meta property="og:title" content="Unlimited recovery. $99 a month.">
-<meta property="og:description" content="RKVR Mission Valley founding rate: unlimited recovery services. Join by December 31.">
+<title>RKVR Mission Valley · Your first session is free</title>
+<meta name="description" content="Cryotherapy, red light, compression and massage chairs under one roof in Mission Valley, San Diego. Your first session is free. Then $99 a month for unlimited founding membership.">
+<meta property="og:title" content="Unlimited recovery. Your first session is free.">
+<meta property="og:description" content="RKVR Mission Valley: cryotherapy, red light, compression and massage chairs. Founding membership $99 a month.">
+<meta property="og:image" content="https://rkvr-full-scroll.netlify.app/frames/cryo/poster.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://rkvr-full-scroll.netlify.app">
+<link rel="preload" as="image" href="https://rkvr-full-scroll.netlify.app/frames/cryo/mobile/f_0001.webp" media="(max-width: 760px)">
+<link rel="preload" as="image" href="https://rkvr-full-scroll.netlify.app/frames/cryo/poster.webp" media="(min-width: 761px)">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Instrument+Sans:wght@400;500;600;700&display=swap">
 <style>
 :root {
   --bg: #0E1216; --band: #13191E; --panel: #182027; --line: rgba(242,240,234,.12); --line-strong: rgba(242,240,234,.26);
-  --fg: #F2F0EA; --muted: #A9B1B8; --accent: #F2542D; --accent-text: #FF7A57; --on-accent: #0E1216; --ice: #7CCBFF; --good: #4FC38A;
+  --fg: #F2F0EA; --muted: #A9B1B8; --accent: #F2542D; --accent-text: #FF7A57; --on-accent: #0E1216; --ice: #7CCBFF;
   --display: 'Big Shoulders Display', 'Arial Narrow', 'Roboto Condensed', sans-serif;
   --body: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.55; }
 h1, h2, h3, p { margin: 0; }
 a { color: inherit; }
 button, input { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [hidden] { display: none !important; }
-.wrap { max-width: 1120px; margin: 0 auto; padding: 0 max(18px, env(safe-area-inset-left, 0px)); }
-.display { font-family: var(--display); font-weight: 800; text-transform: uppercase; line-height: .92; letter-spacing: .005em; }
+img { display: block; max-width: 100%; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 0 max(18px, env(safe-area-inset-left, 0px)); }
+.display { font-family: var(--display); font-weight: 800; text-transform: uppercase; line-height: .9; letter-spacing: .005em; }
 .eyebrow { font-size: 12.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-text); }
 .muted { color: var(--muted); }
+.fine { font-size: 12.5px; color: var(--muted); }
+.fine a { color: var(--fg); }
 
-.top { border-bottom: 1px solid var(--line); }
+.top { position: absolute; inset: 0 0 auto; z-index: 3; }
 .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
 .logo svg { width: 84px; height: 31px; display: block; color: var(--fg); }
-.top .where { font-size: 14px; color: var(--muted); }
+.top .where { font-size: 13px; color: var(--fg); opacity: .85; letter-spacing: .04em; }
 
-.hero { padding: 56px 0 64px; }
-.hero .wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); gap: 48px; align-items: start; }
-.hero h1 { font-size: clamp(52px, 8vw, 96px); margin: 14px 0 20px; }
-.hero h1 em { font-style: normal; color: var(--accent); }
-.lede { font-size: 19px; max-width: 34ch; color: var(--fg); }
-.price-note { margin-top: 18px; display: inline-flex; gap: 10px; align-items: baseline; border: 1px solid var(--line-strong); padding: 10px 14px; font-size: 15px; }
-.price-note b { font-family: var(--display); font-size: 28px; letter-spacing: .01em; }
+/* Hero: the chamber still from the tour, form beside it */
+.hero { position: relative; min-height: 100svh; display: flex; align-items: center; padding: 96px 0 48px; overflow: hidden; }
+.hero picture, .hero picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; }
+.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14,18,22,.94) 0%, rgba(14,18,22,.78) 42%, rgba(14,18,22,.25) 100%), linear-gradient(0deg, rgba(14,18,22,.9), rgba(14,18,22,0) 40%); }
+.hero .wrap { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, 400px); gap: 48px; align-items: center; width: 100%; }
+.hero h1 { font-size: clamp(60px, 9vw, 120px); margin: 14px 0 18px; }
+.hero h1 span { color: var(--ice); }
+.lede { font-size: 18px; max-width: 36ch; }
+.lede b { color: var(--fg); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.chip { border: 1px solid var(--line-strong); padding: 6px 10px; font-size: 13px; background: rgba(14,18,22,.5); }
 
-.card { background: var(--panel); border: 1px solid var(--line); padding: 26px; }
+.card { background: rgba(24,32,39,.94); border: 1px solid var(--line-strong); padding: 24px; backdrop-filter: blur(6px); }
 .card h2 { font-family: var(--display); text-transform: uppercase; font-size: 34px; line-height: 1; margin-bottom: 6px; }
-form { display: grid; gap: 14px; margin-top: 18px; }
-.field { display: grid; gap: 6px; }
+form { display: grid; gap: 12px; margin-top: 16px; }
+.field { display: grid; gap: 5px; }
 .field label { font-size: 14px; font-weight: 600; }
 .field .opt { color: var(--muted); font-weight: 400; }
 .input { width: 100%; background: var(--bg); border: 1px solid var(--line-strong); padding: 12px 14px; font-size: 16px; border-radius: 0; }
 .input:focus { border-color: var(--fg); outline: none; }
-.check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: var(--muted); }
 .check input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
-.btn { display: inline-flex; justify-content: center; align-items: center; min-height: 50px; padding: 12px 20px; border: 1px solid var(--line-strong); background: transparent; font-weight: 700; font-size: 16px; text-decoration: none; cursor: pointer; }
+.btn { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 50px; padding: 12px 20px; border: 1px solid var(--line-strong); background: transparent; font-weight: 700; font-size: 16px; text-decoration: none; cursor: pointer; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-primary:hover { filter: brightness(1.06); }
 .btn:disabled { opacity: .5; cursor: progress; }
-.fine { font-size: 12.5px; color: var(--muted); }
 .err { color: #FF8D73; font-size: 14px; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
-.band { background: var(--band); border-top: 1px solid var(--line); padding: 56px 0; }
-.band h2 { font-family: var(--display); text-transform: uppercase; font-size: clamp(36px, 5vw, 56px); line-height: .95; margin: 10px 0 26px; }
-.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.tile { border: 1px solid var(--line); background: var(--panel); padding: 20px; display: grid; gap: 8px; align-content: start; }
-.tile svg { width: 28px; height: 28px; color: var(--ice); }
-.tile h3 { font-size: 18px; }
-.tile p { font-size: 14.5px; color: var(--muted); }
-.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; counter-reset: s; }
+section.band { padding: 64px 0; border-top: 1px solid var(--line); }
+.band.alt { background: var(--band); }
+.band h2.big { font-family: var(--display); text-transform: uppercase; font-size: clamp(40px, 6vw, 68px); line-height: .92; margin: 10px 0 14px; }
+.head-row { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+
+/* The light tour: four rooms, swipe on phones */
+.rooms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.room { background: var(--panel); border: 1px solid var(--line); display: grid; grid-template-rows: auto 1fr; }
+.room figure { margin: 0; position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #0a0d10; }
+.room figure img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s ease; }
+.room:hover figure img { transform: scale(1.04); }
+.room .tag { position: absolute; left: 10px; top: 10px; background: rgba(14,18,22,.8); border: 1px solid var(--line-strong); font-size: 11.5px; font-weight: 700; letter-spacing: .1em; padding: 4px 8px; text-transform: uppercase; }
+.room .body { padding: 16px 16px 18px; display: grid; gap: 8px; align-content: start; }
+.room h3 { font-family: var(--display); text-transform: uppercase; font-size: 28px; line-height: .95; }
+.room .time { font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ice); }
+.room p { font-size: 14.5px; color: var(--muted); }
+.room a { font-size: 14px; font-weight: 600; text-underline-offset: 3px; }
+.swipe-hint { display: none; }
+
+/* Pricing */
+.price-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.founding { border: 1px solid var(--accent); padding: 26px; background: linear-gradient(160deg, rgba(242,84,45,.14), rgba(242,84,45,0) 60%), var(--panel); display: grid; gap: 14px; align-content: start; }
+.founding .rate { font-family: var(--display); font-size: 72px; line-height: .9; font-weight: 800; }
+.founding .rate small { font-size: 28px; }
+.incl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; font-size: 14.5px; }
+.incl span::before { content: "✓ "; color: var(--accent-text); font-weight: 700; }
+.passes { display: grid; gap: 12px; }
+.pass { border: 1px solid var(--line); background: var(--panel); padding: 16px 18px; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; align-items: baseline; }
+.pass b { font-family: var(--display); font-size: 40px; line-height: 1; grid-row: span 2; min-width: 72px; }
+.pass span { font-weight: 700; }
+.pass p { font-size: 14px; color: var(--muted); }
+.per-visit { margin-top: 14px; font-size: 15px; }
+.per-visit b { color: var(--fg); }
+
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .step { border-top: 2px solid var(--accent); padding-top: 14px; }
 .step b { display: block; font-size: 18px; margin-bottom: 4px; }
 .step p { color: var(--muted); font-size: 15px; }
-.visit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: end; }
-.visit p { font-size: 17px; }
-footer { padding: 28px 0 40px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
 
-@media (max-width: 860px) {
-  .hero { padding-top: 32px; }
-  .hero .wrap, .visit { grid-template-columns: 1fr; gap: 28px; }
-  .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.visit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+.visit dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; margin: 18px 0 20px; }
+.visit dt { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding-top: 3px; }
+.visit dd { margin: 0; }
+details { border-top: 1px solid var(--line); padding: 14px 0; }
+details:last-of-type { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; color: var(--accent-text); font-weight: 700; }
+details[open] summary::after { content: "–"; }
+details p, details li { color: var(--muted); font-size: 15px; margin-top: 8px; }
+details ul { margin: 0; padding-left: 18px; }
+
+.final { text-align: center; padding: 72px 0 96px; }
+.final h2 { font-family: var(--display); text-transform: uppercase; font-size: clamp(48px, 8vw, 96px); line-height: .9; margin: 10px 0 16px; }
+footer { padding: 28px 0 96px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); }
+footer .links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
+
+/* Phones: a CTA that's always in reach */
+.sticky { display: none; }
+
+@media (max-width: 900px) {
+  .hero { min-height: auto; padding-top: 84px; }
+  .hero::after { background: linear-gradient(0deg, rgba(14,18,22,1) 30%, rgba(14,18,22,.55) 70%, rgba(14,18,22,.35)); }
+  .hero .wrap { grid-template-columns: 1fr; gap: 26px; }
+  .hero picture img { object-position: 60% 30%; }
+  .rooms { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; margin: 0 -18px; padding: 0 18px 6px; scrollbar-width: none; }
+  .rooms::-webkit-scrollbar { display: none; }
+  .room { flex: 0 0 82%; scroll-snap-align: start; }
+  .swipe-hint { display: block; font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .price-grid, .visit { grid-template-columns: 1fr; }
   .steps { grid-template-columns: 1fr; }
+  .sticky { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px max(14px, env(safe-area-inset-left, 0px)) max(10px, env(safe-area-inset-bottom, 0px)); background: rgba(14,18,22,.94); border-top: 1px solid var(--line-strong); gap: 10px; align-items: center; transition: transform .25s ease; }
+  .sticky.away { transform: translateY(110%); }
+  .sticky span { font-size: 13px; flex: 1; }
+  .sticky .btn { min-height: 44px; padding: 8px 16px; font-size: 15px; }
 }
-@media (max-width: 440px) { .grid4 { grid-template-columns: 1fr; } }
+@media (max-width: 440px) { .incl { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .room figure img { transition: none; } }
 </style>
 <!-- Ad tracking (Meta / TikTok / Google): the marketing firm's pixels go in tracking.js -->
 <script src="tracking.js"></script>
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="logo" href="/" aria-label="RKVR home"><svg viewBox="-4 -32 380 140" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="24" height="100"/><path fill-rule="evenodd" d="M0 0H50A30 30 0 0 1 50 60H0Z M24 20H50A10 10 0 0 1 50 40H24Z"/><polygon points="28.5,50 56.5,50 84,100 56,100"/></g><g fill="currentColor" transform="translate(96 0)"><rect x="0" y="0" width="24" height="100"/><polygon points="24,50 51.5,0 79.5,0 52,50 79.5,100 51.5,100"/></g><g transform="translate(183 0)"><polygon fill="currentColor" points="0,0 26,0 58,100 32,100"/><polygon fill="#F2542D" points="78.32,-26 104.32,-26 64,100 38,100"/></g><g fill="currentColor" transform="translate(287 0)"><rect x="0" y="0" width="24" height="100"/><path fill-rule="evenodd" d="M0 0H50A30 30 0 0 1 50 60H0Z M24 20H50A10 10 0 0 1 50 40H24Z"/><polygon points="28.5,50 56.5,50 84,100 56,100"/></g></svg></a>
-  <span class="where">Mission Valley · San Diego</span>
+  <a class="logo" href="#top" aria-label="RKVR"><svg viewBox="-4 -32 380 140" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="24" height="100"/><path fill-rule="evenodd" d="M0 0H50A30 30 0 0 1 50 60H0Z M24 20H50A10 10 0 0 1 50 40H24Z"/><polygon points="28.5,50 56.5,50 84,100 56,100"/></g><g fill="currentColor" transform="translate(96 0)"><rect x="0" y="0" width="24" height="100"/><polygon points="24,50 51.5,0 79.5,0 52,50 79.5,100 51.5,100"/></g><g transform="translate(183 0)"><polygon fill="currentColor" points="0,0 26,0 58,100 32,100"/><polygon fill="#F2542D" points="78.32,-26 104.32,-26 64,100 38,100"/></g><g fill="currentColor" transform="translate(287 0)"><rect x="0" y="0" width="24" height="100"/><path fill-rule="evenodd" d="M0 0H50A30 30 0 0 1 50 60H0Z M24 20H50A10 10 0 0 1 50 40H24Z"/><polygon points="28.5,50 56.5,50 84,100 56,100"/></g></svg></a>
+  <span class="where">Opening soon · Mission Valley</span>
 </div></header>
 
-<main>
-<section class="hero"><div class="wrap">
-  <div>
-    <p class="eyebrow">Founding members · RKVR Mission Valley</p>
-    <h1 class="display">Unlimited recovery. <em>$99</em> a month.</h1>
-    <p class="lede">Cryotherapy, red light, infrared sauna, compression and massage chair, as often as you like.</p>
-    <p class="price-note"><b>$99/mo</b><span>Join by December 31 and keep it for as long as you stay. $129 after.</span></p>
-  </div>
-
-  <div class="card" id="offer-card">
-    <div id="form-view">
-      <h2>Get the founding offer</h2>
-      <p class="muted">We’ll email you the details and how to join.</p>
-      <form id="lead-form" novalidate>
-        <div class="field"><label for="f-first">First name</label><input class="input" id="f-first" name="first_name" autocomplete="given-name" required></div>
-        <div class="field"><label for="f-email">Email</label><input class="input" id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required></div>
-        <div class="field"><label for="f-phone">Mobile <span class="opt">(optional)</span></label><input class="input" id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel"></div>
-        <label class="check"><input type="checkbox" id="f-sms"> Text me RKVR offers. Msg &amp; data rates may apply. Reply STOP to opt out.</label>
-        <div class="hp" aria-hidden="true"><label for="f-company">Company</label><input id="f-company" name="company" tabindex="-1" autocomplete="off"></div>
-        <p class="err" id="f-err" role="alert" hidden></p>
-        <button class="btn btn-primary" type="submit" id="f-submit">Send me the offer</button>
-        <p class="fine">By sending, you agree to get emails from RKVR about the founding offer. Unsubscribe any time.</p>
-      </form>
+<main id="top">
+<section class="hero">
+  <picture>
+    <source media="(max-width: 760px)" srcset="https://rkvr-full-scroll.netlify.app/frames/cryo/mobile/f_0001.webp">
+    <img src="https://rkvr-full-scroll.netlify.app/frames/cryo/poster.webp" alt="" fetchpriority="high">
+  </picture>
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">Opening soon · Mission Valley, San Diego</p>
+      <h1 class="display">Unlimited <span>recovery.</span></h1>
+      <p class="lede">Cryotherapy, red light, compression and massage chairs under one roof. <b>Your first session is free.</b> Then $99 a month for unlimited founding membership.</p>
+      <div class="chips"><span class="chip">Any room, on us</span><span class="chip">No card needed</span><span class="chip">$99/mo founding rate</span></div>
     </div>
-    <div id="done-view" hidden>
-      <p class="eyebrow">You’re on the list</p>
-      <h2 style="margin-top:8px">Check your inbox</h2>
-      <p class="muted" id="done-msg">Your founding offer is on its way. Ready now? Join in a minute and lock in $99 a month.</p>
-      <div style="display:grid;gap:10px;margin-top:18px">
-        <a class="btn btn-primary" id="join-now" href="/#join">Join for $99 a month</a>
-        <a class="btn" id="book-one" href="/#book">Or book a single session</a>
+
+    <div class="card" id="claim">
+      <div id="form-view">
+        <h2>Claim your free session</h2>
+        <p class="muted" style="font-size:15px">Save your spot now. Booking opens February 1, 2027, and we’ll email you the moment it does.</p>
+        <form id="lead-form" novalidate>
+          <div class="field"><label for="f-first">First name</label><input class="input" id="f-first" name="first_name" autocomplete="given-name" required></div>
+          <div class="field"><label for="f-email">Email</label><input class="input" id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required></div>
+          <div class="field"><label for="f-phone">Mobile <span class="opt">(optional)</span></label><input class="input" id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel"></div>
+          <label class="check"><input type="checkbox" id="f-sms"> <span>Text me when booking opens and with RKVR offers. Msg &amp; data rates may apply. Reply STOP to opt out. <a href="https://rkvr-full-scroll.netlify.app/legal/#sms" target="_blank" rel="noopener">Text terms</a></span></label>
+          <div class="hp" aria-hidden="true"><label for="f-company">Company</label><input id="f-company" name="company" tabindex="-1" autocomplete="off"></div>
+          <p class="err" id="f-err" role="alert" hidden></p>
+          <button class="btn btn-primary" type="submit" id="f-submit">Claim my free session →</button>
+          <p class="fine">New guests 18+. One per person, any room, no card needed. Photo ID, waiver and health screening required. <a href="https://rkvr-full-scroll.netlify.app/legal/#terms" target="_blank" rel="noopener">Offer terms</a>. By sending, you agree to get emails from RKVR. Unsubscribe any time.</p>
+        </form>
+      </div>
+      <div id="done-view" hidden aria-live="polite">
+        <p class="eyebrow">You’re on the list</p>
+        <h2 style="margin-top:8px">Your free session is saved</h2>
+        <p class="muted" id="done-msg">Booking opens February 1, 2027. We’ll email you that morning so you can pick your room and time first.</p>
+        <p class="muted" style="margin-top:10px">Check your inbox for a welcome email from RKVR.</p>
+        <a class="btn" href="#rooms" style="margin-top:16px;width:100%">See the four rooms</a>
       </div>
     </div>
   </div>
+</section>
+
+<section class="band" id="rooms"><div class="wrap">
+  <div class="head-row">
+    <div><p class="eyebrow">Take a look inside</p><h2 class="big">Four rooms.<br>One membership.</h2></div>
+    <a class="btn" href="https://rkvr-full-scroll.netlify.app/" target="_blank" rel="noopener" data-track="tour">Take the full tour ↗</a>
+  </div>
+  <div class="rooms" role="list">
+    <article class="room" role="listitem">
+      <figure><picture><source media="(max-width: 760px)" srcset="https://rkvr-full-scroll.netlify.app/frames/cryo/mobile/f_0001.webp"><img src="https://rkvr-full-scroll.netlify.app/frames/cryo/poster.webp" alt="The whole-body cryotherapy chamber, lit blue" loading="lazy"></picture><span class="tag">Room 01</span></figure>
+      <div class="body"><span class="time">2–3 min cold · down to −115°F</span><h3>Whole-body cryotherapy</h3><p>Two to three minutes of dry, sub-zero air. No ice bath, no water: you stay dry. Gloves, socks and slippers provided.</p><a href="https://rkvr-full-scroll.netlify.app/cryotherapy/" target="_blank" rel="noopener">Inside a session ↗</a></div>
+    </article>
+    <article class="room" role="listitem">
+      <figure><picture><source media="(max-width: 760px)" srcset="https://rkvr-full-scroll.netlify.app/frames/journey/mobile/f_0145.webp"><img src="https://rkvr-full-scroll.netlify.app/frames/journey/desktop/f_0145.webp" alt="A private red light booth with two full-height panels" loading="lazy"></picture><span class="tag">Room 02</span></figure>
+      <div class="body"><span class="time">10–20 minutes</span><h3>Red light, both sides</h3><p>Stand in a private booth between two full-height panels of warm red and near-infrared light. Goggles provided.</p><a href="https://rkvr-full-scroll.netlify.app/red-light/" target="_blank" rel="noopener">How it works ↗</a></div>
+    </article>
+    <article class="room" role="listitem">
+      <figure><picture><source media="(max-width: 760px)" srcset="https://rkvr-full-scroll.netlify.app/frames/journey/mobile/f_0233.webp"><img src="https://rkvr-full-scroll.netlify.app/frames/journey/desktop/f_0233.webp" alt="Zero-gravity chairs in the compression room" loading="lazy"></picture><span class="tag">Room 03</span></figure>
+      <div class="body"><span class="time">20–30 minutes</span><h3>Compression</h3><p>Recline in a zero-gravity chair while air boots fill and release in waves, from your feet up. Fully clothed.</p><a href="https://rkvr-full-scroll.netlify.app/compression/" target="_blank" rel="noopener">How it works ↗</a></div>
+    </article>
+    <article class="room" role="listitem">
+      <figure><picture><source media="(max-width: 760px)" srcset="https://rkvr-full-scroll.netlify.app/frames/journey/mobile/f_0378.webp"><img src="https://rkvr-full-scroll.netlify.app/frames/journey/desktop/f_0378.webp" alt="Two full-body massage chairs in a warm lounge" loading="lazy"></picture><span class="tag">Room 04</span></figure>
+      <div class="body"><span class="time">15–20 minutes</span><h3>Massage chairs</h3><p>Full-body chairs with programs for your back, neck, shoulders and legs. Pick a program, lean back, and let the rollers work.</p><a href="https://rkvr-full-scroll.netlify.app/massage/" target="_blank" rel="noopener">How it works ↗</a></div>
+    </article>
+  </div>
+  <p class="swipe-hint">Swipe to see all four rooms →</p>
+</div></section>
+
+<section class="band alt" id="pricing"><div class="wrap">
+  <p class="eyebrow">Founding membership</p>
+  <h2 class="big">$99 now. $149 later.</h2>
+  <div class="price-grid" style="margin-top:22px">
+    <div class="founding">
+      <span class="eyebrow">Founding rate</span>
+      <div class="rate">$99<small>/mo</small></div>
+      <p>Unlimited access to every room. The founding rate is offered until February 2027; members who join after that pay $149 a month.</p>
+      <div class="incl"><span>Whole-body cryotherapy</span><span>Red light therapy</span><span>Compression therapy</span><span>Massage chairs</span></div>
+      <p class="muted" style="font-size:14.5px">Pay nothing until we open.* Your $99 rate won’t increase for as long as your membership stays continuously active.</p>
+      <p class="per-visit muted">Come 3 times a week and it works out to <b>about $7.62 a visit</b>.</p>
+    </div>
+    <div class="passes">
+      <p class="eyebrow" style="margin-bottom:2px">Not ready for unlimited?</p>
+      <div class="pass"><b>$0</b><span>First session free</span><p>Any room, one per person. The easiest way to try RKVR.</p></div>
+      <div class="pass"><b>$39</b><span>Single session</span><p>One session in the room of your choice.</p></div>
+      <div class="pass"><b>$69</b><span>Day pass</span><p>Unlimited sessions in every room for 24 hours from your first session. Do all four.</p></div>
+      <a class="btn btn-primary" href="#claim" data-track="pricing-claim">Claim your free session →</a>
+    </div>
+  </div>
+  <p class="fine" style="margin-top:16px">*Founding rate offered until February 2027; members who join after that pay $149/mo. Renews monthly until you cancel. Cancel anytime online with 30 days’ notice. Nothing charged until opening day. Unlimited means no per-session charge; bookings depend on availability. <a href="https://rkvr-full-scroll.netlify.app/legal/#cancellation" target="_blank" rel="noopener">Cancellation policy</a></p>
 </div></section>
 
 <section class="band"><div class="wrap">
-  <p class="eyebrow">What Unlimited covers</p>
-  <h2>Recover as often as you like</h2>
-  <div class="grid4">
-    <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M4.9 6l14.2 12M19.1 6 4.9 18M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/></svg><h3>Cryotherapy</h3><p>Whole-body and localized sessions.</p></div>
-    <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><h3>Red light and sauna</h3><p>Full-body red light, plus infrared sauna.</p></div>
-    <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M8 3v18M16 3v18M8 8h8M8 13h8M8 18h8"/></svg><h3>Compression</h3><p>Air compression sessions.</p></div>
-    <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 20v-6l-2-6M18 20v-6l2-6M6 14h12M8 14V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v9"/></svg><h3>Massage chair</h3><p>Sit back between sessions.</p></div>
-  </div>
-  <p class="muted" style="margin-top:16px;font-size:15px">Up to 3 services per visit. IV drips and wellness visits are available à la carte. Billed monthly, cancel any time.</p>
-</div></section>
-
-<section class="band" style="background:var(--bg)"><div class="wrap">
   <p class="eyebrow">How it works</p>
-  <h2>Book. Check in. Recover.</h2>
-  <div class="steps">
-    <div class="step"><b>Book online or in the app</b><p>Pick up to 3 services and a time that suits you.</p></div>
-    <div class="step"><b>Check in when you arrive</b><p>On the iPad at the spa, or from your phone.</p></div>
-    <div class="step"><b>Come back whenever you like</b><p>Members book again without paying per visit.</p></div>
+  <h2 class="big">Claim. Book. Recover.</h2>
+  <div class="steps" style="margin-top:22px">
+    <div class="step"><b>1 · Claim your free session</b><p>Takes 20 seconds. No card needed.</p></div>
+    <div class="step"><b>2 · Book when booking opens</b><p>February 1, 2027. Pick a room and a time; we’ll email you the moment it opens.</p></div>
+    <div class="step"><b>3 · Scan in at the door</b><p>Show the code in your RKVR account. No line at the desk.</p></div>
   </div>
 </div></section>
 
-<section class="band"><div class="wrap visit">
+<section class="band alt" id="visit"><div class="wrap visit">
   <div>
     <p class="eyebrow">Visit</p>
-    <h2 style="margin-bottom:12px">RKVR Mission Valley</h2>
-    <p>Inside Phenix Salon Suites, Suite 206<br>1640 Camino Del Rio N, San Diego, CA 92108</p>
-    <p class="muted" style="margin-top:8px">Mon–Sat 8 AM–8 PM · Sun 10 AM–6 PM</p>
+    <h2 class="big">Mission Valley.</h2>
+    <dl>
+      <dt>Where</dt><dd>1640 Camino Del Rio N, Ste 206<br>San Diego, CA 92108<br><span class="muted">Inside Phenix Salon Suites</span></dd>
+      <dt>Hours</dt><dd>7 AM–6 PM</dd>
+      <dt>Booking opens</dt><dd>February 1, 2027</dd>
+    </dl>
+    <a class="btn" href="https://www.google.com/maps/search/?api=1&query=1640%20Camino%20Del%20Rio%20N%2C%20Ste%20206%2C%20San%20Diego%2C%20CA%2092108" target="_blank" rel="noopener">Get directions ↗</a>
   </div>
-  <a class="btn" href="https://www.google.com/maps/search/?api=1&query=1640+Camino+Del+Rio+N+Ste+206+San+Diego+CA+92108" target="_blank" rel="noopener">Get directions</a>
+  <div>
+    <p class="eyebrow" style="margin-bottom:10px">Good to know</p>
+    <details><summary>Is my first session really free?</summary><p>Yes. New guests 18+ get one free session in any room. Pick a room and a time, create your account, and it’s booked. You’ll sign a waiver and complete a health screening first. No card, no commitment.</p></details>
+    <details><summary>What are my options after that?</summary><p>A single session is $39. A day pass is $69 for unlimited sessions in every room for 24 hours from the start of your first session. Founding membership is $99/month, unlimited.</p></details>
+    <details><summary>When can I book, and what are your hours?</summary><p>Booking opens February 1, 2027. Sessions run 7 AM–6 PM.</p></details>
+    <details><summary>When am I charged?</summary><p>Members pay nothing until we open. Your first $99 is charged on opening day, then monthly.</p></details>
+    <details><summary>Does my price go up later?</summary><p>No: your $99 rate won’t increase for as long as your membership stays continuously active. If you cancel and rejoin later, the rate at that time applies. The founding rate is offered until February 2027; members who join after that pay $149/mo.</p></details>
+    <details><summary>Can I cancel?</summary><p>Yes. Memberships renew monthly until you cancel. Cancel anytime with 30 days’ notice, online in My RKVR or by email, mail or in person; you keep full access through the notice period. Cancel within 5 business days of joining, or before your first charge, and you pay nothing.</p></details>
+    <details><summary>Before your first visit: health notes</summary><ul>
+      <li><b>Cryotherapy:</b> Skip cryo if you are pregnant or have uncontrolled high blood pressure, a serious heart condition, Raynaud’s or a cold allergy. <a href="https://rkvr-full-scroll.netlify.app/cryotherapy/" target="_blank" rel="noopener">Full list</a></li>
+      <li><b>Red light:</b> Ask your doctor first if you are pregnant or take medicine that makes you sensitive to light.</li>
+      <li><b>Compression:</b> Don’t use compression if you have or have had a blood clot or a clotting disorder, or have a leg injury. Ask your doctor first if you are pregnant.</li>
+      <li><b>Massage:</b> Skip the massage chairs if you are pregnant or have a pacemaker or osteoporosis (the manufacturer’s warning). Ask your doctor first if you have a recent injury or an ongoing condition.</li></ul></details>
+  </div>
+</div></section>
+
+<section class="final"><div class="wrap">
+  <p class="eyebrow">Your first session is free</p>
+  <h2>Recover.<br>Repeat.</h2>
+  <p class="muted" style="max-width:44ch;margin:0 auto 22px">Try any room free. Then unlimited cryo, red light, compression and massage for $99 a month.</p>
+  <a class="btn btn-primary" href="#claim" data-track="final-claim">Claim your free session →</a>
 </div></section>
 </main>
 
-<footer><div class="wrap">RKVR Mission Valley · 1640 Camino Del Rio N, Ste 206, San Diego, CA 92108 · <a href="/">rkvr.netlify.app</a></div></footer>
+<footer><div class="wrap">RKVR Mission Valley · 1640 Camino Del Rio N, Ste 206, San Diego, CA 92108 · Inside Phenix Salon Suites
+  <div class="links"><a href="https://rkvr-full-scroll.netlify.app/legal/#terms">Terms</a><a href="https://rkvr-full-scroll.netlify.app/legal/#cancellation">Cancellation &amp; refunds</a><a href="https://rkvr-full-scroll.netlify.app/legal/#privacy">Privacy</a><a href="https://rkvr-full-scroll.netlify.app/legal/#waiver">Health, safety &amp; risk</a><a href="https://rkvr-full-scroll.netlify.app/legal/#sms">Text message terms</a><a href="https://rkvr-full-scroll.netlify.app/legal/#accessibility">Accessibility</a></div>
+</div></footer>
+
+<div class="sticky" id="sticky"><span><b>First session free</b><br>Then $99/mo unlimited</span><a class="btn btn-primary" href="#claim">Claim it →</a></div>
 
 <script>
 (() => {
@@ -177,28 +313,30 @@ footer { padding: 28px 0 40px; font-size: 13px; color: var(--muted); border-top:
   if (!attr.landing_url) attr.landing_url = location.href.slice(0, 500);
   try { sessionStorage.setItem('rkvr-attr', JSON.stringify(attr)); } catch (_) {}
 
+  // Phones: hide the sticky button while the form itself is on screen
+  const sticky = $('#sticky');
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(e => sticky.classList.toggle('away', e.isIntersecting)), { threshold: .2 }).observe($('#claim'));
+
   const err = m => { const e = $('#f-err'); e.textContent = m || ''; e.hidden = !m; };
   $('#lead-form').addEventListener('submit', async ev => {
     ev.preventDefault(); err('');
     const first = $('#f-first').value.trim(), email = $('#f-email').value.trim();
     if (!first) { err('Please add your first name.'); $('#f-first').focus(); return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err('Please enter a valid email address.'); $('#f-email').focus(); return; }
-    const b = $('#f-submit'); b.disabled = true; b.textContent = 'Sending…';
+    const b = $('#f-submit'); b.disabled = true; b.textContent = 'Saving…';
     const body = Object.assign({}, attr, { first_name: first, email, phone: $('#f-phone').value.trim(), sms_opt_in: $('#f-sms').checked,
       spa: 'mission-valley', company: $('#f-company').value, elapsed_ms: Date.now() - started });
     try {
       const res = await fetch('/.netlify/functions/lead-capture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
-      const tag = '?utm_source=rkvr_offer&utm_medium=landing&utm_campaign=mission-valley-founding&email=' + encodeURIComponent(email);
-      $('#join-now').href = '/' + tag + '#join';
-      $('#book-one').href = '/' + tag + '#book';
-      if (data.member) { $('#done-msg').textContent = 'Good news: you’re already an RKVR member. Book your next visit any time.'; $('#join-now').hidden = true; }
-      $('#form-view').hidden = true; $('#done-view').hidden = false;
+      if (data.member) $('#done-msg').textContent = 'Good news: you’re already an RKVR member. We’ll email you when booking opens on February 1, 2027.';
+      $('#form-view').hidden = true; $('#done-view').hidden = false; sticky.hidden = true;
+      $('#claim').scrollIntoView({ block: 'center' });
       try { window.rkvrTrackLead && window.rkvrTrackLead({ email }); } catch (_) {}
     } catch (e) {
       err(e.message === 'Failed to fetch' || e.message === 'Load failed' ? 'We couldn’t reach RKVR. Check your connection and try again.' : e.message);
-      b.disabled = false; b.textContent = 'Send me the offer';
+      b.disabled = false; b.textContent = 'Claim my free session →';
     }
   });
 })();
