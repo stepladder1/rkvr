@@ -547,8 +547,8 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
 
   /* ---------------- controls: feature switches and settings ---------------- */
   const FLAG_GROUPS = [
-    { id: 'launch', title: 'Membership', blurb: 'Unlimited recovery services for $99 a month (founding rate) or $129. While off, clients see “Coming soon” with a waitlist and pay à la carte, and owners see no membership features.', items: [
-      { k: 'memberCredits', name: 'Membership', desc: 'Unlimited recovery services: $99 founding rate, $129 after. The membership wallet, booking with membership, owner check-in and payouts.' }
+    { id: 'launch', title: 'Membership', blurb: 'Unlimited recovery services for $99 a month (founding rate) or $149. While off, clients see “Coming soon” with a waitlist and pay à la carte, and owners see no membership features.', items: [
+      { k: 'memberCredits', name: 'Membership', desc: 'Unlimited recovery services: $99 founding rate, $149 after. The membership wallet, booking with membership, owner check-in and payouts.' }
     ]},
     { id: 'client', title: 'Client app', blurb: 'What clients see in the RKVR app.', items: [
       { k: 'shop', name: 'Shop', desc: 'Product catalog, cart and checkout.' },
@@ -584,7 +584,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
 
   const DEFAULT_SETTINGS = { planPrice: 99, credits: 12, payout: 12, cardFee: 3, memberOff: 0 };
   const SETTING_DEFS = [
-    { k: 'planPrice', name: 'Membership price', desc: 'Founding rate for members who join by Dec 31 ($129 after)', pre: '$', step: 1, min: 0 },
+    { k: 'planPrice', name: 'Membership price', desc: 'Founding rate for members who join by Feb 28, 2027 ($149 after)', pre: '$', step: 1, min: 0 },
     { k: 'credits',   name: 'Services per month', desc: 'Issued to each member on the 1st', pre: '#', step: 1, min: 1 },
     { k: 'payout',    name: 'Operator payout per member service', desc: 'Paid to the spa operator at check-in', pre: '$', step: 1, min: 0 },
     { k: 'cardFee',   name: 'Card fee on rent', desc: 'Added when owners pay invoices by card', pre: '%', step: 0.1, min: 0 },
@@ -1094,7 +1094,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
     });
     return (CLIENTS_CACHE = out);
   }
-  const PLAN_LABEL = { founding: 'Founding · $99', member: 'Member · $129', alacarte: 'À la carte', former: 'Former member' };
+  const PLAN_LABEL = { founding: 'Founding · $99', member: 'Member · $149', alacarte: 'À la carte', former: 'Former member' };
   const PLAN_CLS = { founding: 'st-good', member: 'st-good', alacarte: 'st-ice', former: 'st-off' };
   function clientRows() {
     const f = state.cl || {}, q = (f.q || '').trim().toLowerCase();

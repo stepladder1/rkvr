@@ -171,7 +171,7 @@ h1, h2, p { margin: 0; }
   const fmtPhone = d => !d ? '' : d.length < 4 ? '(' + d : '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + (d.length > 6 ? '-' + d.slice(6, 10) : '');
   const svcById = id => S.svcs.find(s => s.id === id);
   const MONTHLY = () => S.plan ? S.plan.founding_price_cents || S.plan.price_cents : 9900;
-  const LATER = () => S.plan ? S.plan.price_cents : 12900;
+  const LATER = () => S.plan ? S.plan.price_cents : 14900;
   const CUTOFF = () => S.plan && S.plan.founding_cutoff ? new Date(S.plan.founding_cutoff + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Dec 31, 2026';
   const covers = (pay, it) => (pay === 'member' || pay === 'join') && it.member_included;
   const dueOf = (pay, items) => items.reduce((a, it) => a + (covers(pay, it) ? 0 : it.price_cents), 0);
@@ -477,7 +477,7 @@ h1, h2, p { margin: 0; }
     const cards = [
       ['member', 'Already a member', 'Use my membership', money(mDue), ' today', mDue ? 'Membership covers recovery services. ' + money(mDue) + ' for the rest.' : 'Covered by your unlimited membership. We’ll look you up by mobile number.', mDue ? 'Pay the rest at the desk.' : 'Nothing to pay today.'],
       ['alacarte', 'No membership', 'Pay à la carte', money(sum), '', 'Pay for today’s ' + (n === 1 ? 'service' : n + ' services') + ' only. No sign-up, no monthly charge.', 'Pay at the front desk.'],
-      ['join', 'Founding rate', 'Join RKVR', money(MONTHLY()), '/mo', 'Unlimited recovery services. Today’s visit is included' + (sum - mDue > MONTHLY() ? ', so you save ' + money(sum - mDue - MONTHLY()) + ' today.' : '.'), money(LATER()) + '/mo after ' + CUTOFF() + '. Cancel any time.']
+      ['join', 'Founding rate', 'Join RKVR', money(MONTHLY()), '/mo', 'Unlimited recovery services. Today’s visit is included' + (sum - mDue > MONTHLY() ? ', so you save ' + money(sum - mDue - MONTHLY()) + ' today.' : '.'), money(LATER()) + '/mo after ' + CUTOFF() + '. Cancel with 30 days’ notice.']
     ];
     const cta = c.pay === 'member' ? 'Find my membership' : 'Continue';
     return `<div style="flex:1;display:flex;flex-direction:column;gap:22px;min-height:0">
@@ -501,7 +501,7 @@ h1, h2, p { margin: 0; }
     const inc = S.svcs.filter(s => s.member_included), extra = S.svcs.filter(s => !s.member_included);
     return `<div class="two" style="align-items:center">
       <div class="col"><span class="eyebrow">Founding rate · ends ${CUTOFF()}</span><h1 class="disp" style="font-size:92px;line-height:.9">Unlimited<br>RKVR.</h1><span class="disp" style="font-size:64px;line-height:1">${money(MONTHLY())}<span style="font-size:26px;color:var(--muted)">/mo</span></span>
-        <p class="lede" style="font-size:20px;max-width:34ch">Unlimited recovery services, as often as you like. ${money(LATER())}/mo after the founding period. Cancel any time.</p>
+        <p class="lede" style="font-size:20px;max-width:34ch">Unlimited recovery services, as often as you like. ${money(LATER())}/mo after the founding period. ${S.plan && S.plan.billing_starts && Date.now() < Date.parse(S.plan.billing_starts + 'T15:00:00Z') ? 'Nothing charged until opening day. ' : ''}Cancel with 30 days’ notice.</p>
         <div style="display:flex;gap:18px;align-items:center;margin-top:8px">${QR(132)}<span style="font-size:17px;line-height:1.45;color:var(--soft)">Scan with your phone camera to join online,<br>or ask the front desk to sign you up.</span></div></div>
       <div class="col" style="gap:14px"><div class="card" style="padding:8px 24px">${inc.map(s => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)"><span style="font-size:17px;font-weight:600">${esc(s.name)}</span><span style="display:flex;gap:12px;align-items:baseline"><s class="muted" style="font-size:15px">${money(s.price_cents)}</s><b style="color:var(--ice)">Unlimited</b></span></div>`).join('')}<p class="muted" style="padding:12px 0;font-size:14px;line-height:1.45">${extra.length ? esc(Array.from(new Set(extra.map(s => ({ iv: 'IV drips', wl: 'weight loss', tw: 'TeleWellness' }[s.category] || s.name)))).join(', ')) + ' are booked and paid per visit.' : 'Members pay nothing extra.'}</p></div>
         <button class="cta" data-a="cJoinForm">Join now on this iPad</button><button class="ghost" data-a="cJoinDesk">I’d rather join at the desk</button><button class="link" style="font-size:16px" data-a="cReset">Back</button></div></div>`;

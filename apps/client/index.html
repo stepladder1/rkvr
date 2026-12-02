@@ -154,7 +154,7 @@ main { flex: 1; padding: 20px 20px calc(env(safe-area-inset-bottom, 0px) + 96px)
   /* ---------------- data ---------------- */
   async function loadCatalog() {
     const [spas, svcs, plans] = await Promise.all([
-      C.rest('spas?select=id,slug,name,city,state,address,time_zone,status,hours,bookings_paused&status=in.(open,coming_soon)&order=name'),
+      C.rest('spas?select=id,slug,name,city,state,address,time_zone,status,hours,bookings_paused,booking_opens&status=in.(open,coming_soon)&order=name'),
       C.rest('services?select=id,spa_id,name,category,minutes,price_cents,member_included,sort&active=eq.true&order=sort'),
       C.rest('membership_plans?select=*&id=eq.rkvr')
     ]);
@@ -170,8 +170,10 @@ main { flex: 1; padding: 20px 20px calc(env(safe-area-inset-bottom, 0px) + 96px)
     S.bookings = bookings || []; S.visits = visits || []; S.member = mem && mem[0] || null;
   }
   const MONTHLY = () => S.plan ? S.plan.founding_price_cents || S.plan.price_cents : 9900;
-  const LATER = () => S.plan ? S.plan.price_cents : 12900;
-  const CUTOFF = () => S.plan && S.plan.founding_cutoff ? fmtDay(S.plan.founding_cutoff).replace(/^\w+, /, '') + ', ' + S.plan.founding_cutoff.slice(0, 4) : 'Dec 31, 2026';
+  const preOpen = () => !!(S.plan && S.plan.billing_starts && Date.now() < Date.parse(S.plan.billing_starts + 'T15:00:00Z'));
+  const billsLabel = () => S.plan && S.plan.billing_starts ? new Date(S.plan.billing_starts + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
+  const LATER = () => S.plan ? S.plan.price_cents : 14900;
+  const CUTOFF = () => S.plan && S.plan.founding_cutoff ? fmtDay(S.plan.founding_cutoff).replace(/^\w+, /, '') + ', ' + S.plan.founding_cutoff.slice(0, 4) : 'Feb 28, 2027';
   const homeSpa = () => (S.user && spaById(S.user.home_spa_id) && spaById(S.user.home_spa_id).status === 'open' ? spaById(S.user.home_spa_id) : S.spas.find(s => s.status === 'open')) || null;
 
   async function boot() {
@@ -302,6 +304,9 @@ main { flex: 1; padding: 20px 20px calc(env(safe-area-inset-bottom, 0px) + 96px)
   function vBook() {
     const sp = bkSpa(), b = S.bk;
     if (!sp) return `<h1 class="h1">Book</h1><div class="card"><p class="muted">No RKVR spa is taking bookings yet. Check back soon.</p></div>`;
+    const opens = sp.booking_opens && new Date().toLocaleDateString('en-CA', { timeZone: sp.time_zone || 'America/Los_Angeles' }) < sp.booking_opens
+      ? new Date(sp.booking_opens + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
+    if (opens) return `<h1 class="h1">Book</h1><div class="card"><span class="eyebrow">Opening soon</span><h2 class="h2">RKVR ${esc(sp.name)}</h2><p class="muted">Booking opens ${esc(opens)}. We’ll let you know the moment it does. Your first session is free.</p>${S.member ? '' : `<button class="btn btn-primary" data-tab="member" style="margin-top:10px">Become a founding member · ${money(MONTHLY())}/mo</button><p class="muted small" style="margin-top:6px">Nothing charged until opening day.</p>`}</div>`;
     if (sp.bookings_paused) return `<h1 class="h1">Book</h1><div class="card"><h2 class="h2">RKVR ${esc(sp.name)}</h2><p class="muted">Not taking online bookings right now. Call the spa or walk in.</p></div>`;
     if (b.done) return bkDone();
     const steps = `<div class="steps">${['Services', 'Time', 'Confirm'].map((n, i) => `<span class="${b.step === i + 1 ? 'on' : b.step > i + 1 ? 'done' : ''}">${i + 1} · ${n}</span>`).join('')}</div>`;
@@ -372,7 +377,7 @@ main { flex: 1; padding: 20px 20px calc(env(safe-area-inset-bottom, 0px) + 96px)
     }
     return `<span class="eyebrow">Founding rate · ends ${CUTOFF()}</span><h1 class="h1" style="font-size:64px">Unlimited RKVR.</h1>
       <p><span class="disp" style="font-size:56px">${money(MONTHLY())}</span><span class="muted" style="font-size:20px"> /mo</span></p>
-      <p class="muted" style="font-size:17px">Recovery services as often as you like. ${money(LATER())}/mo after the founding period. Cancel any time.</p>
+      <p class="muted" style="font-size:17px">Recovery services as often as you like. ${money(LATER())}/mo after the founding period. ${preOpen() ? 'Nothing charged until opening day, ' + billsLabel() + '. ' : ''}Cancel with 30 days’ notice.</p>
       <div class="card">${inc.map(s => `<div class="kv"><span>${esc(s.name)}</span><span><s class="muted small">${money(s.price_cents)}</s> <b style="color:var(--ice)">Unlimited</b></span></div>`).join('')}${extra.length ? `<p class="muted small">${esc(extra.join(', '))}: paid per visit.</p>` : ''}</div>
       <button class="btn pri big" data-a="join">Join for ${money(MONTHLY())}/mo</button>
       <p class="muted small">Secure checkout by Stripe. Your founding rate is locked in for as long as you stay.</p>

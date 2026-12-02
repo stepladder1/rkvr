@@ -309,7 +309,10 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
     { id: 'lip', name: 'Lip Treatment', cat: 'Beauty', sub: 'Overnight · 15 ml', price: 32 }
   ];
   const DEPOSIT = 40;
-  const PLAN = { name: 'RKVR Unlimited', founding: 99, price: 129, cutoff: 'Dec 31, 2026' };   // unlimited recovery services
+  const PLAN = { name: 'RKVR Unlimited', founding: 99, price: 149, cutoff: 'Feb 28, 2027', billsFrom: '2027-02-01', billsFromLabel: 'Feb 1, 2027' };
+  // A location that takes bookings from a future date: returns that date's label, or ''
+  const opensLater = sp => { if (!sp.booking_opens) return ''; const today = new Date().toLocaleDateString('en-CA', { timeZone: sp.time_zone || 'America/Los_Angeles' }); return today < sp.booking_opens ? new Date(sp.booking_opens + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : ''; };
+  const PRE_OPEN = () => new Date() < new Date(PLAN.billsFrom + 'T15:00:00Z');   // before opening day: members pay nothing yet   // unlimited recovery services
   const LIVE = !!window.RKVR_CLOUD, C = window.RKVR_CLOUD;
   const TODAY = LIVE ? (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })() : new Date(2026, 9, 21); // preview uses a fixed sample day
   const SLOT_TIMES = ['9:00 AM', '10:30 AM', '12:00 PM', '1:30 PM', '3:00 PM', '4:30 PM', '6:00 PM'];
@@ -321,7 +324,7 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
   try { const saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && typeof saved === 'object') S = Object.assign(blank(), saved); } catch (_) {}
   const CART_MEMBER = 'member';
   function cartItem(id) {
-    if (id === CART_MEMBER) return { id, kind: 'member', name: PLAN.name, sub: 'Founding rate · unlimited recovery services · billed monthly, cancel any time', price: PLAN.founding, per: '/mo' };
+    if (id === CART_MEMBER) return { id, kind: 'member', name: PLAN.name, sub: 'Founding rate · unlimited recovery · ' + (PRE_OPEN() ? 'nothing charged until ' + PLAN.billsFromLabel : 'billed monthly') + ' · cancel with 30 days’ notice', price: PLAN.founding, per: '/mo' };
     if (id.startsWith('svc:')) { const x = svcByKey(id.slice(4)); if (!x) return null; return { id, kind: 'svc', key: x.key, name: x.name, sub: 'À la carte · ' + x.min + ' min · ' + x.suite.pro + ' · book any time', price: x.price, cat: ({ cryo: 'Cryo', red: 'Red', comp: 'Comp', chair: 'Chair', iv: 'IV', tw: 'Tele', wl: 'WL' })[x.cat] || '' }; }
     const p = PRODUCTS.find(q => q.id === id); return p ? Object.assign({ kind: 'prod' }, p) : null;
   }
@@ -392,7 +395,7 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
   function utcToZoned(iso, tz) { const p = tzParts(Date.parse(iso), tz); return { date: p.year + '-' + String(p.month).padStart(2, '0') + '-' + String(p.day).padStart(2, '0'), mins: (p.hour % 24) * 60 + p.minute }; }
   async function loadCatalog() {
     const [spas, svcs] = await Promise.all([
-      C.rest('spas?select=id,slug,name,market,city,state,zip,address,time_zone,lat,lng,hours,status,bookings_paused&status=in.(open,coming_soon)&order=name'),
+      C.rest('spas?select=id,slug,name,market,city,state,zip,address,time_zone,lat,lng,hours,status,bookings_paused,booking_opens&status=in.(open,coming_soon)&order=name'),
       C.rest('services?select=id,spa_id,name,category,minutes,price_cents,member_included,sort,providers(name,title)&active=eq.true&order=sort')
     ]);
     if (!spas || !spas.length) return;
@@ -408,7 +411,7 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
           svcs: groups[c].map(v => [v.name, v.minutes, v.price_cents / 100, v.category, v.id, v.member_included]) };
       });
       LOCS.push({ id: sp.slug, uuid: sp.id, city: sp.market || sp.city, name: sp.name, area: [sp.city, sp.state].filter(Boolean).join(', '), open: sp.status === 'open',
-        tz: sp.time_zone, lat: sp.lat, lng: sp.lng, hours: sp.hours || '', suites, paused: !!sp.bookings_paused,
+        tz: sp.time_zone, lat: sp.lat, lng: sp.lng, hours: sp.hours || '', suites, paused: !!sp.bookings_paused, opens: opensLater(sp),
         address: sp.address ? [sp.address, sp.city, [sp.state, sp.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : [sp.city, sp.state].filter(Boolean).join(', ') });
     });
     OPEN = LOCS.filter(l => l.open); SOON = LOCS.filter(l => !l.open);
@@ -571,39 +574,34 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
     return `
     <section class="hero"><div class="wrap">
       <div class="hero-main">
-        <p class="eyebrow">Now open in San Diego · Austin and Dallas coming soon</p>
+        <p class="eyebrow">Opening soon in Mission Valley, San Diego · Booking opens Feb 1, 2027</p>
         <div class="brandline"><svg class="brand-logo" viewBox="-4 -32 380 140" role="img" aria-label="RKVR"><g fill="currentColor"><rect x="0" y="0" width="24" height="100"/><path fill-rule="evenodd" d="M0 0H50A30 30 0 0 1 50 60H0Z M24 20H50A10 10 0 0 1 50 40H24Z"/><polygon points="28.5,50 56.5,50 84,100 56,100"/></g><g fill="currentColor" transform="translate(96 0)"><rect x="0" y="0" width="24" height="100"/><polygon points="24,50 51.5,0 79.5,0 52,50 79.5,100 51.5,100"/></g><g transform="translate(183 0)"><polygon fill="currentColor" points="0,0 26,0 58,100 32,100"/><polygon fill="#F2542D" points="78.32,-26 104.32,-26 64,100 38,100"/></g><g fill="currentColor" transform="translate(287 0)"><rect x="0" y="0" width="24" height="100"/><path fill-rule="evenodd" d="M0 0H50A30 30 0 0 1 50 60H0Z M24 20H50A10 10 0 0 1 50 40H24Z"/><polygon points="28.5,50 56.5,50 84,100 56,100"/></g></svg><span class="pron"><b>re·cov·er</b> /rɪˈkʌv·ər/</span></div>
         <h1 class="display" style="margin-top:14px"><span class="hl">Your go&#8209;to for</span> <span class="hl"><span class="ac">Recovery</span> and <span class="ac">Wellness.</span></span></h1>
 
-        <p class="lead">Cryotherapy, red light, compression and massage chairs, plus IV therapy, weight loss and TeleWellness.</p>
+        <p class="lead">Cryotherapy, red light, compression and massage chairs under one roof. Your first session is free. Then $99 a month for unlimited founding membership.</p>
         <p class="display" style="font-size:clamp(24px,3vw,36px);margin-top:26px">Find a location near you.</p>
         <form class="finder" id="finder" role="search"><input id="near-q" aria-label="ZIP code or city" placeholder="ZIP code or city" value="${esc(ui.nearQuery)}" autocomplete="postal-code"><button class="btn btn-primary" type="submit">Find RKVR near me</button></form>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-go="book">Book a visit</button><button class="btn" data-go="join">Join RKVR</button></div>
-        <div class="facts"><div><b>${OPEN.length}</b><span>RKVR spa open · ${SOON.length} coming soon</span></div><div><b>$${PLAN.founding}<small style="font-size:.45em">/mo</small></b><span>Limited time price.<br>Unlimited recovery services.<br>IV and more à la carte.</span></div><div><b>${svcCount}</b><span>services to book</span></div><div><b>3</b><span>services per visit</span></div></div>
+        <div class="facts"><div><b>${OPEN.length}</b><span>RKVR spa open · ${SOON.length} coming soon</span></div><div><b>$${PLAN.founding}<small style="font-size:.45em">/mo</small></b><span>Founding rate until Feb 28, 2027.<br>Unlimited recovery.<br>First session free.</span></div><div><b>${svcCount}</b><span>services to book</span></div><div><b>3</b><span>services per visit</span></div></div>
       </div>
       <div class="hero-phone"><div class="visit-card" aria-label="Example visit with three services in order">
-        <p class="eyebrow">Your visit · Thu, Oct 22</p>
+        <p class="eyebrow">Your visit · Mon, Feb 1</p>
         <p class="display" style="font-size:34px;margin:4px 0 8px">Mission Valley</p>
-        <div class="vc-row"><b class="n">1</b><span class="t">1:30 PM</span><span class="s">Whole-Body Cryotherapy<small>Jordan Reid · 15 min</small></span></div>
-        <div class="vc-row"><b class="n">2</b><span class="t">1:45 PM</span><span class="s">Full-Body Red Light<small>Priya Raman · 20 min</small></span></div>
-        <div class="vc-row"><b class="n">3</b><span class="t">2:05 PM</span><span class="s">Myers’ Cocktail<small>Lena Ortiz, RN · 45 min</small></span></div>
-        <div class="total"><span>Total</span><b>$293</b></div>
+        <div class="vc-row"><b class="n">1</b><span class="t">1:30 PM</span><span class="s">Whole-Body Cryotherapy<small>15 min</small></span></div>
+        <div class="vc-row"><b class="n">2</b><span class="t">1:45 PM</span><span class="s">Red Light Therapy<small>20 min</small></span></div>
+        <div class="vc-row"><b class="n">3</b><span class="t">2:05 PM</span><span class="s">Compression Therapy<small>30 min</small></span></div>
+        <div class="total"><span>Members</span><b>$0</b></div>
       </div><div class="hero-tag">Pick up to 3 services. Choose the order.</div></div>
     </div></section>
     <section class="band"><div class="wrap">
       <div class="section-head"><div><p class="eyebrow">How it works</p><h2 class="display">Book it your way</h2></div></div>
       <div class="grid g4">
-        ${[['Find your RKVR', 'Search by ZIP or city and see the services and team at your RKVR spa.'], ['Bundle up to 3', 'Cryotherapy, then red light, then an IV drip. Booked back to back in your order.'], ['Make it repeat', 'Keep the same visit every week or every month. Skip or stop any time.'], ['Sync your calendar', 'Visits go into Google, Apple or Outlook Calendar and stay up to date.']].map((x, i) => `<div class="card step-card"><b>${i + 1}</b><h3>${x[0]}</h3><p class="muted">${x[1]}</p></div>`).join('')}
+        ${[['Find your RKVR', 'Search by ZIP or city and see the services and team at your RKVR spa.'], ['Bundle up to 3', 'Cryotherapy, then red light, then compression. Booked back to back in your order.'], ['Make it repeat', 'Keep the same visit every week or every month. Skip or stop any time.'], ['Sync your calendar', 'Visits go into Google, Apple or Outlook Calendar and stay up to date.']].map((x, i) => `<div class="card step-card"><b>${i + 1}</b><h3>${x[0]}</h3><p class="muted">${x[1]}</p></div>`).join('')}
       </div>
     </div></section>
     <section class="band alt"><div class="wrap">
       <div class="section-head"><div><p class="eyebrow">Services</p><h2 class="display">What you can book</h2><p>${LIVE ? 'Pay à la carte (online when you book, or at your visit)' : 'Pay à la carte ($' + DEPOSIT + ' deposit to hold your time)'}, or join for unlimited recovery at $${PLAN.founding} a month.</p></div><button class="btn" data-go="services">All services</button></div>
-      <div class="grid g4">${['cryo', 'red', 'comp', 'iv'].map(c => catCard(c)).join('')}</div>
-    </div></section>
-    <section class="band"><div class="wrap">
-      <div class="section-head"><div><p class="eyebrow">IV therapy</p><h2 class="display">The drip menu</h2><p>Every drip is reviewed by a licensed provider before your visit and given by a registered nurse in the RKVR IV lounge.</p></div><button class="btn btn-primary" data-book-loc="sd">Book an IV</button></div>
-      <div class="grid g3">${IV_MENU.map(d => `<div class="card"><h3 class="display" style="font-size:28px">${d[0]}</h3><p class="muted small">${d[1]}</p><p style="margin-top:auto"><b>${money(d[2])}</b></p></div>`).join('')}</div>
-      <p class="note" style="margin-top:14px">IV therapy isn’t right for everyone. Your provider reviews your health history first and may suggest a different drip or none at all.</p>
+      <div class="grid g4">${['cryo', 'red', 'comp', 'chair'].map(c => catCard(c)).join('')}</div>
     </div></section>
     <section class="band alt"><div class="wrap">
       <div class="section-head"><div><p class="eyebrow">Two ways to RKVR</p><h2 class="display">Join or pay as you go</h2></div><button class="btn" data-go="membership">Compare</button></div>
@@ -691,7 +689,7 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
     const stepper = `<div class="stepper">${steps.map((x, i) => `<span class="${i === b.step ? 'on' : i < b.step ? 'done' : ''}">${i + 1} · ${x}</span>`).join('')}</div>`;
     let body = '';
     if (b.step === 0) {
-      body = `<h2 class="display" style="font-size:44px;margin-bottom:14px">Where are you booking?</h2><div class="grid g2">${LOCS.map(l => l.open && l.paused ? `<div class="card" style="opacity:.6"><p class="eyebrow">${esc(l.area)}</p><h3>RKVR ${esc(l.name)}</h3><p class="muted small">Not taking online bookings right now. Call or walk in.</p></div>` : l.open ? `<button class="card" style="text-align:left;cursor:pointer" data-bk-loc="${l.id}"><p class="eyebrow">Now open · ${l.city}</p><span class="display" style="font-size:36px">${l.name}</span><span class="small">${esc(l.address)}</span><span class="muted small">${locCats(l)}</span></button>` : `<div class="card" style="opacity:.6"><p class="eyebrow">${l.area}</p><span class="display" style="font-size:30px">${l.name}</span><span class="tag" style="align-self:flex-start">Coming soon</span></div>`).join('')}</div>`;
+      body = `<h2 class="display" style="font-size:44px;margin-bottom:14px">Where are you booking?</h2><div class="grid g2">${LOCS.map(l => l.open && l.opens ? `<div class="card"><p class="eyebrow">Opening soon · ${esc(l.area)}</p><h3>RKVR ${esc(l.name)}</h3><p class="muted small">Booking opens ${esc(l.opens)}. Claim your free first session now, or join as a founding member for $${PLAN.founding} a month and pay nothing until we open.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto"><a class="btn btn-primary btn-sm" href="/offer/">Claim your free session</a><button class="btn btn-sm" data-go="membership">Become a founding member</button></div></div>` : l.open && l.paused ? `<div class="card" style="opacity:.6"><p class="eyebrow">${esc(l.area)}</p><h3>RKVR ${esc(l.name)}</h3><p class="muted small">Not taking online bookings right now. Call or walk in.</p></div>` : l.open ? `<button class="card" style="text-align:left;cursor:pointer" data-bk-loc="${l.id}"><p class="eyebrow">Now open · ${l.city}</p><span class="display" style="font-size:36px">${l.name}</span><span class="small">${esc(l.address)}</span><span class="muted small">${locCats(l)}</span></button>` : `<div class="card" style="opacity:.6"><p class="eyebrow">${l.area}</p><span class="display" style="font-size:30px">${l.name}</span><span class="tag" style="align-self:flex-start">Coming soon</span></div>`).join('')}</div>`;
     } else if (b.step === 1) {
       const l = locById(b.loc);
       body = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap"><h2 class="display" style="font-size:44px">Pick up to 3 services</h2><button class="linkish" data-bk-step="0">Change location</button></div>
@@ -793,7 +791,7 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
   }
   function drawerCart() {
     const items = S.cart.map(cartItem).filter(Boolean);
-    const total = items.reduce((a, p) => a + p.price, 0), goods = items.filter(p => p.kind === 'prod').reduce((a, p) => a + p.price, 0);
+    const total = items.reduce((a, p) => a + (p.kind === 'member' && PRE_OPEN() ? 0 : p.price), 0), goods = items.filter(p => p.kind === 'prod').reduce((a, p) => a + p.price, 0);
     const hasMember = items.some(p => p.kind === 'member');
     const thumb = p => p.kind === 'prod' ? `<img src="img/${p.id}.webp" alt="">` : `<span class="li-ico ${p.kind}">${p.kind === 'member' ? '∞' : esc((p.cat || '').split(' ')[0])}</span>`;
     return `<div class="scrim" data-close></div><aside class="drawer" role="dialog" aria-label="Cart">
@@ -801,7 +799,7 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
       <div style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px">${items.length ? items.map((p, i) => `<div class="line-item">${thumb(p)}<span><b>${esc(p.name)}</b><br><span class="muted small">${esc(p.sub)}</span></span><span style="text-align:right"><b>${money(p.price)}${p.per || ''}</b><br><button class="linkish small" data-remove="${i}">Remove</button></span></div>`).join('')
         : `<p class="muted">Your cart is empty.</p><div style="display:grid;gap:8px">${S.member ? '' : `<button class="btn" data-add="${CART_MEMBER}">Add membership · $${PLAN.founding}/month</button>`}<button class="btn" data-go="services">Browse services</button><button class="btn" data-go="shop">Shop products</button></div>`}
         ${items.length && !hasMember && !S.member ? `<div class="notice" style="margin-top:4px"><b>Members get unlimited recovery for $${PLAN.founding} a month.</b> <button class="linkish" data-add="${CART_MEMBER}">Add membership</button></div>` : ''}</div>
-      ${items.length ? `<div class="total"><span>Due today</span><b>${money(total)}</b></div><p class="note">${hasMember ? 'Membership renews monthly at $' + PLAN.founding + ' (founding rate). ' : ''}${items.some(p => p.kind === 'svc') ? (LIVE ? 'Services: pick a time, then pay when you book. ' : 'Services are prepaid; book them any time in My RKVR. ') : ''}${goods ? (goods >= 50 ? 'Free shipping on products. ' : 'Add ' + money(50 - goods) + ' in products for free shipping. ') : ''}${LIVE ? (goods && !hasMember && !items.some(p => p.kind === 'svc') ? 'Shop checkout opens soon.' : '') : 'Nothing is charged in this preview.'}</p><button class="btn btn-primary" id="checkout" ${LIVE && S.user && goods && !hasMember && !items.some(p => p.kind === 'svc') ? 'disabled' : ''}>${S.user ? (LIVE ? (hasMember ? 'Check out · membership' : items.some(p => p.kind === 'svc') ? 'Pick a time and pay' : 'Shop checkout opens soon') : 'Check out · ' + money(total)) : 'Sign in to check out'}</button>` : ''}
+      ${items.length ? `<div class="total"><span>Due today</span><b>${money(total)}</b></div><p class="note">${hasMember ? (PRE_OPEN() ? 'Membership: nothing charged until opening day, ' + PLAN.billsFromLabel + ', then $' + PLAN.founding + ' a month (founding rate). ' : 'Membership renews monthly at $' + PLAN.founding + ' (founding rate). ') : ''}${items.some(p => p.kind === 'svc') ? (LIVE ? 'Services: pick a time, then pay when you book. ' : 'Services are prepaid; book them any time in My RKVR. ') : ''}${goods ? (goods >= 50 ? 'Free shipping on products. ' : 'Add ' + money(50 - goods) + ' in products for free shipping. ') : ''}${LIVE ? (goods && !hasMember && !items.some(p => p.kind === 'svc') ? 'Shop checkout opens soon.' : '') : 'Nothing is charged in this preview.'}</p><button class="btn btn-primary" id="checkout" ${LIVE && S.user && goods && !hasMember && !items.some(p => p.kind === 'svc') ? 'disabled' : ''}>${S.user ? (LIVE ? (hasMember ? 'Check out · membership' : items.some(p => p.kind === 'svc') ? 'Pick a time and pay' : 'Shop checkout opens soon') : 'Check out · ' + money(total)) : 'Sign in to check out'}</button>` : ''}
     </aside>`;
   }
 
@@ -874,12 +872,12 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
       <div class="plan hot"><p class="eyebrow">Membership · founding rate</p><h3 class="display" style="font-size:40px">${PLAN.name}</h3>
         <div><span class="price">$${PLAN.founding}<small>/month</small></span> <span class="was">$${PLAN.price}</span></div>
         <p class="small"><b>Join by ${PLAN.cutoff} and keep $${PLAN.founding} a month for as long as you stay.</b> After that, membership is $${PLAN.price} a month.</p>
-        <ul class="small"><li><b>Unlimited recovery services</b>: cryotherapy, red light, compression and massage chairs, as often as you like</li><li>Book up to 3 in one visit, in the order you want, or walk in</li><li>IV drips, weight loss and TeleWellness are paid per visit</li><li>Cancel any time in My RKVR</li></ul>
+        <ul class="small"><li><b>Unlimited recovery services</b>: cryotherapy, red light, compression and massage chairs, as often as you like</li><li>Book up to 3 in one visit, in the order you want, or walk in</li><li>${PRE_OPEN() ? 'Nothing charged until opening day, ' + PLAN.billsFromLabel : 'Billed monthly'}</li><li>Cancel with 30 days’ notice in My RKVR; cancel before your first charge and pay nothing</li></ul>
         <div style="margin-top:auto;padding-top:8px">${isMem ? '<span class="notice ice">You’re a member. ' + rateLine() + '.</span>' : `<button class="btn btn-primary" data-add="${CART_MEMBER}">Add membership to cart · $${PLAN.founding}/mo</button>`}</div></div>
       <div class="plan"><p class="eyebrow">À la carte</p><h3 class="display" style="font-size:40px">Pay per service</h3>
         <div><span class="price">$0<small>/month</small></span></div>
         <p class="small">No membership. Pay for each service you choose, at its menu price.</p>
-        <ul class="small"><li>Cryotherapy from $45, red light from $49, compression from $39, IV drips from $159</li><li>${LIVE ? 'Pay online when you book, or at your visit' : 'A $' + DEPOSIT + ' deposit holds your time; the rest is paid at your visit'}</li><li>Bundle up to 3 services and make visits repeat</li><li>Switch to membership any time</li></ul>
+        <ul class="small"><li>Your first session is free; after that $39 a session, or a $69 day pass</li><li>${LIVE ? 'Pay online when you book, or at your visit' : 'A $' + DEPOSIT + ' deposit holds your time; the rest is paid at your visit'}</li><li>Bundle up to 3 services and make visits repeat</li><li>Switch to membership any time</li></ul>
         <div style="margin-top:auto;padding-top:8px"><button class="btn" data-go="services">Choose services</button> <button class="btn" data-plan="alacarte">${S.user ? 'Book a visit' : 'Create a free account'}</button></div></div>
     </div>`;
   }
@@ -888,8 +886,7 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
       <p class="eyebrow">Membership</p><h2 class="display" style="font-size:clamp(48px,7vw,88px);margin-top:10px">Unlimited recovery.<br><span style="color:var(--accent)">$${PLAN.founding}.</span></h2>
       <p class="muted" style="margin-top:14px;font-size:18px;max-width:58ch">Join RKVR for $${PLAN.founding} a month (founding rate, locked in when you join by ${PLAN.cutoff}; $${PLAN.price} a month after) and use cryotherapy, red light, compression and massage chairs as often as you like at any RKVR spa. Or skip the membership and pay à la carte.</p>
       <div style="margin-top:26px">${planCards()}</div>
-      <div class="grid g3" style="margin-top:22px">${[['What’s included?', 'Cryotherapy, red light, compression and massage chairs, as often as you like.'], ['What isn’t?', 'IV drips, NAD+, weight loss and TeleWellness are paid per visit at the menu price.'], ['Up to 3 per visit', 'Line up to 3 services in one visit, in the order you want. Book online or walk in.']].map(x => `<div class="card"><h3>${x[0]}</h3><p class="muted small">${x[1]}</p></div>`).join('')}</div>
-      <p class="note" style="margin-top:14px">Some services, like IV therapy, need a provider’s review first.</p>
+      <div class="grid g3" style="margin-top:22px">${[['What’s included?', 'Cryotherapy, red light, compression and massage chairs, as often as you like.'], ['When am I charged?', PRE_OPEN() ? 'Nothing until opening day, ' + PLAN.billsFromLabel + '. Then monthly. Cancel before your first charge and you pay nothing.' : 'Monthly, from the day you join. Cancel with 30 days’ notice.'], ['Up to 3 per visit', 'Line up to 3 services in one visit, in the order you want. Book online or walk in.']].map(x => `<div class="card"><h3>${x[0]}</h3><p class="muted small">${x[1]}</p></div>`).join('')}</div>
     </div></section>`;
   }
 
