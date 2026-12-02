@@ -193,8 +193,8 @@ main { flex: 1; padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 96px)
     let body;
     if (S.gate === 'loading') body = '<p class="muted">Loading…</p>';
     else if (S.gate === 'continue') body = `<h1 class="h1">Welcome to RKVR Pro</h1><p class="muted">Tap Continue to finish signing in.</p><button class="btn pri big" data-a="gContinue">Continue</button>`;
-    else if (S.gate === 'noaccess') body = `<h1 class="h1">No Pro access</h1>${msg}<p class="muted">This account isn’t set up as a spa operator. Ask RKVR HQ to add you on the Team page, then sign in again.</p><button class="btn big" data-a="signOut">Sign out</button>`;
-    else if (S.gate === 'nospa') body = `<h1 class="h1">No spa yet</h1><p class="muted">You’re signed in, but no RKVR spa is assigned to you yet. Ask RKVR HQ to pick your spa on the Team page.</p><button class="btn big" data-a="signOut">Sign out</button>`;
+    else if (S.gate === 'noaccess') body = `<h1 class="h1">No Pro access</h1>${msg}<p class="muted">This account isn’t set up as a spa operator. Ask RKVR Wellness HQ to add you on the Team page, then sign in again.</p><button class="btn big" data-a="signOut">Sign out</button>`;
+    else if (S.gate === 'nospa') body = `<h1 class="h1">No spa yet</h1><p class="muted">You’re signed in, but no RKVR spa is assigned to you yet. Ask RKVR Wellness HQ to pick your spa on the Team page.</p><button class="btn big" data-a="signOut">Sign out</button>`;
     else body = `<span class="eyebrow">For RKVR spa operators</span><h1 class="h1" style="font-size:56px">Run your spa.</h1><p class="muted" style="font-size:17px">Today’s arrivals, the week ahead and your clients, on your phone.</p>${msg}
       <form id="gForm" style="display:flex;flex-direction:column;gap:12px">
         <label class="field">Email<input id="gEmail" type="email" autocomplete="username" required></label>
@@ -327,7 +327,7 @@ main { flex: 1; padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 96px)
   function vMore() {
     const u = C.profile || {};
     return `<h1 class="h1">More</h1>
-      <div class="card" style="gap:0"><div class="kv"><span class="muted">Signed in as</span><b>${esc(u.full_name || u.email || '')}</b></div><div class="kv"><span class="muted">Role</span><b>${u.role === 'super_admin' ? 'RKVR Super Admin' : u.role === 'hq_admin' ? 'RKVR HQ Staff' : 'Spa operator'}</b></div><div class="kv"><span class="muted">Spa</span><b>${esc(S.spa.name)}</b></div></div>
+      <div class="card" style="gap:0"><div class="kv"><span class="muted">Signed in as</span><b>${esc(u.full_name || u.email || '')}</b></div><div class="kv"><span class="muted">Role</span><b>${u.role === 'super_admin' ? 'RKVR Super Admin' : u.role === 'hq_admin' ? 'RKVR Wellness HQ Staff' : 'Spa operator'}</b></div><div class="kv"><span class="muted">Spa</span><b>${esc(S.spa.name)}</b></div></div>
       <a class="btn big" href="https://rkvrcheckin.netlify.app" target="_blank" rel="noopener">Open the front-desk Check-In</a>
       <button class="btn big" data-a="reload">Refresh everything</button>
       <div class="note">Coming next to RKVR Pro: payouts, rent, supply orders and messages to clients.</div>
@@ -410,7 +410,7 @@ main { flex: 1; padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 96px)
     btn.disabled = true;
     if (!pw) {
       try { await C.sendLink(em); S.gateMsg = 'Check your email on this phone. The link works for 24 hours.'; S.gateBad = false; }
-      catch (err) { S.gateMsg = /not found|signups/i.test(err.message) ? 'That email isn’t set up for RKVR Pro. Ask RKVR HQ to add you.' : err.message; S.gateBad = true; }
+      catch (err) { S.gateMsg = /not found|signups/i.test(err.message) ? 'That email isn’t set up for RKVR Pro. Ask RKVR Wellness HQ to add you.' : err.message; S.gateBad = true; }
       render(); return;
     }
     try { await C.signIn(em, pw); boot(); }

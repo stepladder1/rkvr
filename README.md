@@ -7,7 +7,7 @@ RKVR is recovery and wellness spas inside Phenix Salon Suites. Powered by SalonH
 | `apps/website` | Public website: locations, services, membership, booking, cart | Static site |
 | `apps/client` | RKVR client app (installable web app) | Static site |
 | `apps/pro` | RKVR Pro, the spa operator's app (installable web app) | Static site |
-| `apps/hq` | RKVR HQ corporate dashboard | Static site (sign-in required once live) |
+| `apps/hq` | RKVR Wellness HQ corporate dashboard | Static site (sign-in required once live) |
 | `supabase/` | Database migrations and edge functions (Stripe webhooks, messaging) | Supabase |
 
 All four apps currently run on built-in sample data. They are being connected to Supabase (data and sign-in) and Stripe (payments) step by step.

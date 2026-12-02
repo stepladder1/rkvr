@@ -10,7 +10,7 @@ exports.handler = async event => {
   if (event.httpMethod !== 'POST') return reply(event, 405, { error: 'Use POST' });
   try {
     const me = await caller(event);
-    if (!['super_admin', 'hq_admin'].includes(me.role)) return reply(event, 403, { error: 'Only RKVR HQ can do this.' });
+    if (!['super_admin', 'hq_admin'].includes(me.role)) return reply(event, 403, { error: 'Only RKVR Wellness HQ can do this.' });
     const b = JSON.parse(event.body || '{}');
     const spas = await db('spas?select=name,address,city,state,zip,hours,time_zone&slug=eq.mission-valley');
     const spa = (spas && spas[0]) || {};

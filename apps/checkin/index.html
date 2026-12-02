@@ -290,8 +290,8 @@ h1, h2, p { margin: 0; }
     let right = '';
     if (S.gate === 'loading') right = `<p class="lede">Loading…</p>`;
     else if (S.gate === 'continue') right = `<div class="gbox"><h2 class="disp" style="font-size:40px">Welcome</h2><p class="muted">Tap Continue to finish signing in.</p><button class="cta" data-a="gContinue">Continue</button></div>`;
-    else if (S.gate === 'noaccess') right = `<div class="gbox"><h2 class="disp" style="font-size:40px">No desk access</h2>${msg}<p class="muted" style="font-size:16px;line-height:1.5">This account isn’t set up as a spa operator or RKVR HQ staff. Ask RKVR HQ to add you on the Team page, then sign in again.</p><button class="ghost" data-a="signOut">Sign out</button></div>`;
-    else if (S.gate === 'nospa') right = `<div class="gbox"><h2 class="disp" style="font-size:40px">No spa yet</h2><p class="muted" style="font-size:16px;line-height:1.5">You’re signed in, but no RKVR spa is assigned to you yet. Ask RKVR HQ to pick your spa on the Team page.</p><button class="ghost" data-a="signOut">Sign out</button></div>`;
+    else if (S.gate === 'noaccess') right = `<div class="gbox"><h2 class="disp" style="font-size:40px">No desk access</h2>${msg}<p class="muted" style="font-size:16px;line-height:1.5">This account isn’t set up as a spa operator or RKVR Wellness HQ staff. Ask RKVR Wellness HQ to add you on the Team page, then sign in again.</p><button class="ghost" data-a="signOut">Sign out</button></div>`;
+    else if (S.gate === 'nospa') right = `<div class="gbox"><h2 class="disp" style="font-size:40px">No spa yet</h2><p class="muted" style="font-size:16px;line-height:1.5">You’re signed in, but no RKVR spa is assigned to you yet. Ask RKVR Wellness HQ to pick your spa on the Team page.</p><button class="ghost" data-a="signOut">Sign out</button></div>`;
     else right = `<form id="gForm" class="gbox"><h2 class="disp" style="font-size:40px">Staff sign-in</h2>${msg}
         <label class="field">Email<input id="gEmail" type="email" autocomplete="username" required></label>
         ${S.usePw ? '<label class="field">Password<input id="gPass" type="password" autocomplete="current-password" required></label>' : ''}
@@ -620,7 +620,7 @@ h1, h2, p { margin: 0; }
       const em = ($('#gEmail').value || '').trim();
       if (!em) { S.gateMsg = 'Enter your email first.'; S.gateBad = true; render(); return; }
       try { await C.sendLink(em); S.gateMsg = 'Check your email on this iPad. The link works for 24 hours.'; S.gateBad = false; }
-      catch (e) { S.gateMsg = /not found|signups/i.test(e.message) ? 'That email isn’t set up for RKVR. Ask RKVR HQ to add you.' : e.message; S.gateBad = true; }
+      catch (e) { S.gateMsg = /not found|signups/i.test(e.message) ? 'That email isn’t set up for RKVR. Ask RKVR Wellness HQ to add you.' : e.message; S.gateBad = true; }
       render();
     },
     gPw: () => { const em = ($('#gEmail').value || '').trim(); S.usePw = !S.usePw; S.gateMsg = ''; render(); if (em) $('#gEmail').value = em; },

@@ -1,4 +1,4 @@
-// RKVR HQ ↔ Supabase.
+// RKVR Wellness HQ ↔ Supabase.
 // A small client for Supabase sign-in (Auth) and data (REST), with no outside libraries,
 // plus adapters that give the dashboard the same `db` and `user` interface it already uses.
 (function () {
