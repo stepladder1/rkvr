@@ -107,6 +107,11 @@ main { padding-block: 24px 64px; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 15px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .kpi .v { font: 800 clamp(28px, 4vw, 36px)/1 var(--font-display); letter-spacing: .01em; margin-top: 4px; }
+.kpi .v .v-text { display: block; font-size: 24px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 0 2px; }
+/* Action buttons in table rows: one line, same width, lined up on the right */
+td.act { text-align: right; white-space: nowrap; width: 1%; }
+td.act .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+td.act.eq .btn { min-width: 118px; }
 .kpi .s { font-size: 12.5px; color: var(--muted); }
 .kpi.alert { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
 .kpi.alert .v { color: var(--bad); }
@@ -231,6 +236,9 @@ tr.dim td { opacity: .5; }
 .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .form-row { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
 .form-row:first-child { border-top: 0; padding-top: 0; }
+/* Fields side by side in a grid: no dividers, so their labels line up */
+.fr-grid > .form-row { border-top: 0; padding: 0; }
+input.input, select.input { min-height: 38px; }
 .form-row > label, .form-row > .label { font-size: 12.5px; font-weight: 600; color: var(--fg); letter-spacing: 0; text-transform: none; }
 .input { width: 100%; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel-2); padding: 9px 10px; font-size: 13.5px; }
 textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
@@ -1030,13 +1038,13 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
     const paused = S.filter(s => state.paused[s.id]).length;
     const used = S.reduce((a, s) => a + s.suites, 0), P = PHENIX;
     const stages = [['Phenix locations', P.locations], ['With empty suites', P.withRoom], ['Operators interested', P.interested], ['Signed', P.signed], ['In build-out', P.buildout], ['Open', SUITES.length]];
-    return head('RKVR spas', 'One RKVR spa per Phenix Salon Suites location, run by a Wellness Pro who rents 1–3 empty suites. Pause a spa to stop new client bookings there.') + `
+    return head('Locations', 'One RKVR spa per Phenix Salon Suites location, run by a Wellness Pro who rents 1–3 empty suites. Pause a spa to stop new client bookings there.') + `
       <div class="kpis">
         ${kpi('Open spas', S.length, paused ? paused + ' paused for bookings' : 'All open for bookings')}
         ${kpi('Phenix suites in use', used, S.length ? 'About ' + (used / S.length).toFixed(1) + ' per spa' : '')}
         ${kpi('Services collected', fmtK(m.services), 'Through Tap to Pay and the client app')}
         ${kpi('Bookings per spa', avgBook.toFixed(0), 'Weekly average')}
-        ${S.length ? kpi('Top spa', esc(S.slice().sort((a, b) => b.coll - a.coll)[0].studio), fmt(Math.max(...S.map(s => s.coll))) + ' this month') : ''}
+        ${S.length ? kpi('Top spa', `<span class="v-text">${esc(S.slice().sort((a, b) => b.coll - a.coll)[0].studio)}</span>`, fmt(Math.max(...S.map(s => s.coll))) + ' this month') : ''}
       </div>
       <section class="panel" style="margin-bottom:16px"><div class="panel-head"><h2>All locations</h2><span class="note">${canAct() ? 'Switch off Bookings to pause online booking at a location' : 'View only'}</span></div>${suitesTable(false)}</section>
       <section class="panel"><div class="panel-head"><h2>Rollout across Phenix</h2><span class="note">Next markets: ${SOON_LOCS.join(', ')}</span></div>
@@ -1156,7 +1164,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
     const m = metrics(), st = state.settings;
     const invoices = m.S.map(s => {
       const no = isLive() ? (s.invoice ? s.invoice.number : 'No invoice yet') : (s.cycle === 'Weekly' ? 'RK-W0831-' : 'RK-0912-') + s.id.replace('sd-', '');
-      return `<tr><td><div class="cell-main">${no}</div><div class="cell-sub">${s.cycle}</div></td><td>${esc(suiteLabel(s))}</td><td class="num">${fmt(s.rent)}</td><td>${statusChip(s.status)}</td><td>${s.method ? s.method : '<span class="cell-sub">—</span>'}</td><td>${s.status === 'Paid' ? '' : `<button class="btn" data-remind="${s.id}" ${state.reminded[s.id] ? 'disabled' : ''}>${state.reminded[s.id] ? 'Reminder sent' : 'Send reminder'}</button>`}</td></tr>`;
+      return `<tr><td style="white-space:nowrap"><div class="cell-main">${no}</div><div class="cell-sub">${s.cycle}</div></td><td style="white-space:nowrap">${esc(suiteLabel(s).replace(/^RKVR /, ''))}</td><td class="num">${fmt(s.rent)}</td><td>${statusChip(s.status)}</td><td>${s.method ? s.method : '<span class="cell-sub">—</span>'}</td><td class="act">${s.status === 'Paid' ? '' : `<button class="btn" data-remind="${s.id}" ${state.reminded[s.id] ? 'disabled' : ''}>${state.reminded[s.id] ? 'Reminder sent' : 'Send reminder'}</button>`}</td></tr>`;
     }).join('');
     const payouts = m.S.map(s => `<tr><td>${esc(suiteLabel(s))}</td><td class="num">${s.credits}</td><td class="num">${fmt(s.credits * st.payout)}</td><td>${statusChip('Open')}</td></tr>`).join('');
     const ach = m.S.filter(s => s.method === 'ACH').length, card = m.S.filter(s => s.method === 'Card').length;
@@ -1172,7 +1180,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
       ${flagOn('rent') ? recsPanel(0, true, 'rent', 'Recommended messages to spa operators') : ''}
       <div class="grid ${CR() ? 'cols-even' : ''}">
         <section class="panel"><div class="panel-head"><h2>Current rent invoices</h2><span class="note">Phenix suites used by each spa</span></div>
-          <div class="tbl-wrap"><table><thead><tr><th>Invoice</th><th>Spa</th><th class="num">Amount</th><th>Status</th><th>Paid by</th><th></th></tr></thead><tbody>${invoices}</tbody></table></div></section>
+          <div class="tbl-wrap"><table><thead><tr><th>Invoice</th><th>Location</th><th class="num">Amount</th><th>Status</th><th>Paid by</th><th></th></tr></thead><tbody>${invoices}</tbody></table></div></section>
         ${CR() ? `<section class="panel"><div class="panel-head"><h2>Service payouts</h2><span class="note">${fmt(st.payout)} per service redeemed</span></div>
           <div class="tbl-wrap"><table><thead><tr><th>Spa</th><th class="num">Services</th><th class="num">Payout</th><th>Status</th></tr></thead><tbody>${payouts}</tbody></table></div></section>` : ''}
       </div>`;
@@ -1252,7 +1260,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
       const ageTxt = stt === 'Done' ? 'Closed' : r.age >= 24 ? Math.round(r.age / 24) + ' days' : r.age + ' hrs';
       const isOpen = state.reqOpen === r.id;
       const lastTxt = last ? 'Last update ' + last.at : (stt === 'Done' ? '' : 'No reply yet');
-      const row = `<tr class="${isOpen ? 'req-open' : ''}"><td><div class="cell-main">${r.id}</div><div class="cell-sub">${r.type}</div></td><td><div>${esc(r.what)}</div>${r.urgent ? '<div class="cell-sub" style="color:var(--bad);font-weight:600">Urgent</div>' : ''}<div class="cell-sub" style="${!last && stt !== 'Done' ? 'color:var(--warn)' : ''}">${lastTxt}</div></td><td>${esc(suiteLabel(s))}<div class="cell-sub">${esc(s.pro)} · ${esc(locShort(s))}</div></td><td class="num" style="${reqWaiting(r) ? 'color:var(--bad);font-weight:600' : ''}">${ageTxt}</td><td>${statusChip(stt)}</td><td><button class="btn ${!last && stt !== 'Done' ? 'btn-primary' : ''}" data-req-open="${r.id}">${isOpen ? 'Close' : last || stt === 'Done' ? 'Messages' : 'Send update'}</button></td></tr>`;
+      const row = `<tr class="${isOpen ? 'req-open' : ''}"><td><div class="cell-main">${r.id}</div><div class="cell-sub">${r.type}</div></td><td><div>${esc(r.what)}</div>${r.urgent ? '<div class="cell-sub" style="color:var(--bad);font-weight:600">Urgent</div>' : ''}<div class="cell-sub" style="${!last && stt !== 'Done' ? 'color:var(--warn)' : ''}">${lastTxt}</div></td><td>${esc(suiteLabel(s))}<div class="cell-sub">${esc(s.pro)} · ${esc(locShort(s))}</div></td><td class="num" style="${reqWaiting(r) ? 'color:var(--bad);font-weight:600' : ''}">${ageTxt}</td><td>${statusChip(stt)}</td><td class="act eq"><button class="btn ${!last && stt !== 'Done' ? 'btn-primary' : ''}" data-req-open="${r.id}">${isOpen ? 'Close' : last || stt === 'Done' ? 'Messages' : 'Send update'}</button></td></tr>`;
       if (!isOpen) return row;
       const d = Object.assign({ status: stt === 'Open' && !ups.length ? 'Scheduled' : stt, eta: '', text: '', text2: false }, state.reqDraft[r.id] || {});
       const first = s.pro.replace(/^Dr\. /, '').split(' ')[0];
@@ -1486,14 +1494,14 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   }
 
   /* ---------------- Marketing: leads, nurture drips, email templates, partners (live) ---------------- */
-  const LM_VIEWS = [{ id: 'leads', name: 'Leads' }, { id: 'nurture', name: 'Nurture emails' }, { id: 'templates', name: 'Email templates' }, { id: 'partners', name: 'Lead sources' }, { id: 'campaigns', name: 'Client campaigns' }];
+  const LM_VIEWS = [{ id: 'leads', name: 'Leads' }, { id: 'nurture', name: 'Nurture emails' }, { id: 'templates', name: 'Email templates' }, { id: 'gifts', name: 'Gifts' }, { id: 'partners', name: 'Lead sources' }, { id: 'campaigns', name: 'Client campaigns' }];
   const LM_SOURCES = { tiktok: 'TikTok', facebook: 'Facebook', instagram: 'Instagram', google: 'Google', youtube: 'YouTube', website: 'Website', partner: 'Partner', referral: 'Referral', email: 'Email', other: 'Other' };
   const LM_STATUS = { new: 'New', nurturing: 'Nurturing', member: 'Member', unsubscribed: 'Unsubscribed', bounced: 'Bounced', closed: 'Closed' };
   const LM_ST_CLS = { new: 'st-ice', nurturing: 'st-warn', member: 'st-good', unsubscribed: 'st-off', bounced: 'st-bad', closed: 'st-off' };
   const LM_LINKS = [['{{join_link}}', 'Membership and prices'], ['{{book_link}}', 'Free first session'], ['{{services_link}}', 'The four rooms'], ['{{tour_link}}', 'The full tour'], ['{{app_link}}', 'RKVR app']];
   const LM_FIELDS = [['first_name', 'First name (or “there”)'], ['location', 'Location name'], ['address', 'Location address'], ['join_link', 'Membership and prices'], ['book_link', 'Free first session'], ['services_link', 'The four rooms'], ['tour_link', 'The full tour'], ['app_link', 'RKVR app']];
   const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const OFFER_URL = 'https://rkvr.netlify.app/offer/';
+  const LANDING_URL = 'https://rkvr.netlify.app/offer/';
   const INTAKE_URL = 'https://rkvr.netlify.app/.netlify/functions/lead-intake';
   const hourLabel = h => h === 0 || h === 24 ? '12 AM' : h === 12 ? '12 PM' : h < 12 ? h + ' AM' : (h - 12) + ' PM';
   const lmName = l => [l.first_name, l.last_name].filter(Boolean).join(' ') || l.email;
@@ -1503,7 +1511,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
     const C = window.RKVR_CLOUD; if (!C) return;
     state.lm = Object.assign({}, state.lm, { loading: true });
     const safe = p => Promise.resolve(p).catch(e => ({ error: e.message || 'error' }));
-    const [leads, drips, templates, partners, sends, enroll, spas, info] = await Promise.all([
+    const [leads, drips, templates, partners, sends, enroll, spas, info, giftRows] = await Promise.all([
       safe(C.rest('leads?select=*,spa:spa_id(name),partner:partner_id(name)&order=created_at.desc&limit=2000')),
       safe(C.rest('drips?select=*,spa:spa_id(name),steps:drip_steps(id,position,wait_days,template_id)&order=created_at')),
       safe(C.rest('email_templates?select=*&order=name')),
@@ -1511,11 +1519,12 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
       safe(C.rest('email_sends?select=kind,to_email,subject,status,error,created_at,drip_id,step&order=created_at.desc&limit=30')),
       safe(C.rest('drip_enrollments?select=drip_id,lead_id,status,step&limit=10000')),
       safe(C.rest('spas?select=id,name,status&order=name')),
-      safe(C.callFn('email-admin', { status: true }))
+      safe(C.callFn('email-admin', { status: true })),
+      safe(C.rest('gifts?select=*&order=created_at.desc&limit=500'))
     ]);
     const arr = x => Array.isArray(x) ? x : [];
     state.lm = { loaded: true, missing: !Array.isArray(leads), err: leads && leads.error, leads: arr(leads), drips: arr(drips), templates: arr(templates), partners: arr(partners),
-      sends: arr(sends), enroll: arr(enroll), spas: arr(spas), info: info && !info.error ? info : { error: info && info.error } };
+      sends: arr(sends), enroll: arr(enroll), spas: arr(spas), info: info && !info.error ? info : { error: info && info.error }, gifts: arr(giftRows), giftsMissing: !Array.isArray(giftRows) };
     if (state.lmT && state.lmT.id) { const t = state.lm.templates.find(x => x.id === state.lmT.id); if (t && !state.lmTDirty) state.lmT = Object.assign({}, t); }
     if (!state.lmT && state.lm.templates[0]) state.lmT = Object.assign({}, state.lm.templates[0]);
     render();
@@ -1528,13 +1537,13 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   function renderMarketing() {
     if (!state.lmView) state.lmView = 'leads';
     if (state.lmView === 'campaigns') return renderCampaigns(lmTabs());
-    const top = head('Marketing', 'Leads from ads and the offer page, the nurture emails they get, and the templates behind them.') + lmTabs();
+    const top = head('Marketing', 'Leads from ads and the landing page, gifts, the nurture emails leads get, and the templates behind them.') + lmTabs();
     const C = window.RKVR_CLOUD;
     if (!C || !C.profile) return top + `<section class="panel"><div class="empty">Leads and nurture emails work on the live dashboard, signed in.</div></section>`;
     const lm = state.lm;
     if (!lm || !lm.loaded) { if (!lm || !lm.loading) lmLoad(); return top + `<section class="panel"><div class="empty">Loading leads…</div></section>`; }
     if (lm.missing) return top + `<section class="panel"><div class="banner banner-warn"><span>Leads aren’t set up in the database yet. Run the leads and nurture SQL in Supabase, then refresh.</span></div></section>`;
-    const v = { leads: lmLeads, nurture: lmNurture, templates: lmTemplates, partners: lmPartners }[state.lmView] || lmLeads;
+    const v = { leads: lmLeads, nurture: lmNurture, templates: lmTemplates, gifts: lmGifts, partners: lmPartners }[state.lmView] || lmLeads;
     if (state.lmView === 'templates' && state.lmT) setTimeout(() => lmPreview(true), 0);
     return top + (lmEdit() ? '' : '<div class="banner banner-ice"><span><b>View only.</b> Super Admins edit nurture emails, templates and lead sources.</span></div>') + v();
   }
@@ -1547,7 +1556,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   }
   function lmLeadRows() {
     const list = lmFiltered(), open = state.lmOpen, lim = state.lmLim || 50;
-    if (!list.length) return `<tr><td colspan="6" class="cell-sub" style="padding:18px 8px">${state.lm.leads.length ? 'No leads match.' : 'No leads yet. They’ll appear here as soon as someone fills in the offer page or a partner sends one in.'}</td></tr>`;
+    if (!list.length) return `<tr><td colspan="6" class="cell-sub" style="padding:18px 8px">${state.lm.leads.length ? 'No leads match.' : 'No leads yet. They’ll appear here as soon as someone fills in the landing page or a partner sends one in.'}</td></tr>`;
     const enr = state.lm.enroll, drips = state.lm.drips;
     return list.slice(0, lim).map(l => {
       const row = `<tr class="clickable" data-lm-lead="${l.id}" style="cursor:pointer"><td><div class="cell-main">${esc(lmName(l))}</div><div class="cell-sub">${esc(l.email)}</div></td>
@@ -1583,7 +1592,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
         ${kpi('Became members', num(members), L.length ? (members / L.length * 100).toFixed(1) + '% of leads' : 'Conversion shows here')}
         ${kpi('Unsubscribed', num(n('unsubscribed')), 'Get no more emails')}
       </div>
-      <section class="panel" style="margin-bottom:16px"><div class="panel-head"><h2>Where leads come from</h2><span class="note">Offer page: <a href="${OFFER_URL}" target="_blank" rel="noopener">${OFFER_URL.replace('https://', '')}</a> <button class="linkish" type="button" data-lm-copy="${OFFER_URL}">Copy</button></span></div>
+      <section class="panel" style="margin-bottom:16px"><div class="panel-head"><h2>Where leads come from</h2><span class="note">Landing page: <a href="${LANDING_URL}" target="_blank" rel="noopener">${LANDING_URL.replace('https://', '')}</a> <button class="linkish" type="button" data-lm-copy="${LANDING_URL}">Copy</button></span></div>
         ${srcRows.length ? `<div style="display:grid;gap:8px">${srcRows.map(([k, c]) => `<div style="display:grid;grid-template-columns:110px 1fr 48px;gap:10px;align-items:center;font-size:13px"><span>${esc(LM_SOURCES[k] || k)}</span><span style="height:10px;background:var(--panel-2);border-radius:5px;overflow:hidden"><span style="display:block;height:100%;width:${(c / maxS * 100).toFixed(1)}%;background:var(--ice)"></span></span><span class="num" style="text-align:right">${num(c)}</span></div>`).join('')}</div>` : '<div class="empty">Sources show here once leads come in.</div>'}
       </section>
       <section class="panel"><div class="panel-head"><h2>All leads</h2><span class="note">Click a lead for details</span></div>
@@ -1645,7 +1654,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
       return `<section class="panel" style="margin-bottom:16px">
         <div class="panel-head"><h2 style="display:flex;gap:10px;align-items:center">${esc(d.name)} ${st}</h2><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${control}</span></div>
         <div class="kpis" style="margin-bottom:14px">${kpi('In it now', num(cnt('active')), 'Leads still getting emails')}${kpi('Finished', num(cnt('done')), 'Got every email')}${kpi('Left early', num(cnt('exited')), 'Joined, unsubscribed or closed')}</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 20px">
+        <div class="fr-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px 20px;align-items:start;padding-top:14px;border-top:1px solid var(--line)">
           <div class="form-row"><label for="lm-dn-${d.id}">Name</label><input class="input" id="lm-dn-${d.id}" value="${esc(dr.name)}" data-lm-dd="${d.id}" data-k="name" ${ro}></div>
           <div class="form-row"><label for="lm-ds-${d.id}">Leads for</label><select class="input" id="lm-ds-${d.id}" data-lm-dd="${d.id}" data-k="spa_id" ${ro}>${spaOpts}</select></div>
           <div class="form-row"><span class="label">Sending hours (location’s time)</span><div style="display:flex;gap:8px;align-items:center"><select class="input" data-lm-dd="${d.id}" data-k="send_start_hour" aria-label="Start sending at" ${ro}>${hOpts(dr.send_start_hour, 0, 23)}</select><span>to</span><select class="input" data-lm-dd="${d.id}" data-k="send_end_hour" aria-label="Stop sending at" ${ro}>${hOpts(dr.send_end_hour, 1, 24)}</select></div></div>
@@ -1716,15 +1725,47 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
     }, now ? 0 : 500);
   }
 
+
+  /* ----- Gifts ----- */
+  const GIFT_ST = { pending: ['Not paid', 'st-off'], paid: ['Paid, scheduled', 'st-warn'], sent: ['Sent', 'st-ice'], redeemed: ['Used', 'st-good'], refunded: ['Refunded', 'st-off'], void: ['Void', 'st-off'] };
+  function lmGifts() {
+    const lm = state.lm;
+    if (lm.giftsMissing) return '<section class="panel"><div class="banner banner-warn"><span>Gifts aren’t set up in the database yet. Run the gifts SQL in Supabase, then refresh.</span></div></section>';
+    const G = lm.gifts.filter(g => g.status !== 'pending'), f = state.lmGF || 'all';
+    const sum = k => G.filter(g => g.kind === k).length;
+    const rev = G.filter(g => g.status !== 'refunded' && g.status !== 'void').reduce((a, g) => a + g.amount_cents, 0);
+    const list = (f === 'all' ? G : G.filter(g => g.status === f || g.kind === f));
+    const day = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
+    const rows = list.map(g => { const st = GIFT_ST[g.status] || [g.status, 'st-off'];
+      const deliver = g.status === 'paid' ? (g.deliver_on ? 'Sends ' + day(g.deliver_on) : (g.send_error ? 'Not sent: ' + esc(g.send_error) : 'Sending…')) : g.sent_at ? 'Sent ' + relTime(g.sent_at) : '';
+      return `<tr><td><div class="cell-main" style="font-family:ui-monospace,Menlo,monospace">${esc(g.code)}</div><div class="cell-sub">${g.kind === 'month' ? 'A month' : 'A session'} · ${fmt(g.amount_cents / 100)}</div></td>
+        <td><div class="cell-main">${esc(g.recipient_name || '')}</div><div class="cell-sub">${esc(g.recipient_email)}</div></td>
+        <td><div class="cell-main">${esc(g.buyer_name || '')}</div><div class="cell-sub">${esc(g.buyer_email)}</div></td>
+        <td><span class="st ${st[1]}">${st[0]}</span><div class="cell-sub">${deliver}${g.redeemed_at ? 'Used ' + relTime(g.redeemed_at) : ''}</div></td>
+        <td class="num">${relTime(g.paid_at || g.created_at)}</td>
+        <td class="num">${lmEdit() && ['paid', 'sent'].includes(g.status) ? `<button class="btn btn-sm" type="button" data-lm-gsend="${g.id}">Email again</button> <button class="btn btn-sm" type="button" data-lm-gvoid="${g.id}">Void</button>` : ''}</td></tr>`; }).join('');
+    const opts = [['all', 'All gifts'], ['month', 'Months'], ['session', 'Sessions'], ['paid', 'Scheduled'], ['sent', 'Sent'], ['redeemed', 'Used']].map(o => `<option value="${o[0]}" ${f === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('');
+    return lmResendBanner().replace('Emails go out only while a drip is on, inside its sending hours.', 'Gift emails go out as soon as they’re paid, or at 7 AM Pacific on the day the buyer picked.') + `<div class="kpis">
+        ${kpi('Gifts sold', num(G.length), num(sum('month')) + ' months · ' + num(sum('session')) + ' sessions')}
+        ${kpi('Gift revenue', fmt(rev / 100), 'Paid by buyers')}
+        ${kpi('Scheduled', num(G.filter(g => g.status === 'paid').length), 'Paid, not emailed yet')}
+        ${kpi('Used', num(G.filter(g => g.status === 'redeemed').length), G.length ? (G.filter(g => g.status === 'redeemed').length / G.length * 100).toFixed(0) + '% of gifts' : 'Redemptions show here')}
+      </div>
+      <section class="panel"><div class="panel-head"><h2>Gifts</h2><span class="note">Sold on the landing page: <a href="${LANDING_URL}#gift-month" target="_blank" rel="noopener">Gift a month</a> · <a href="${LANDING_URL}#gift-session" target="_blank" rel="noopener">Gift a session</a></span></div>
+        <div style="display:flex;gap:8px;margin-bottom:12px"><select class="input" id="lm-gf" style="max-width:180px" aria-label="Show">${opts}</select></div>
+        ${rows ? `<div class="tbl-wrap"><table><thead><tr><th>Code</th><th>To</th><th>From</th><th>Status</th><th class="num">Bought</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">No gifts yet. They show here once someone buys one.</div>'}
+        <p class="cell-sub" style="margin-top:10px">Refunds are made in Stripe; void the gift here too so its code stops working.</p>
+      </section>`;
+  }
   /* ----- Lead sources / partners ----- */
   function lmPartners() {
     const lm = state.lm;
     const rows = lm.partners.map(p => `<tr><td><div class="cell-main">${esc(p.name)}</div><div class="cell-sub">Key ${esc(p.key_prefix)}…</div></td><td class="num">${num(p.lead_count)}</td><td>${p.last_used_at ? relTime(p.last_used_at) : 'Not yet'}</td>
       <td>${p.revoked_at ? '<span class="st st-off">Revoked</span>' : '<span class="st st-good">Active</span>'}</td><td class="num">${p.revoked_at || !lmEdit() ? '' : `<button class="btn btn-sm" type="button" data-lm-revoke="${p.id}">Revoke</button>`}</td></tr>`).join('');
     const nk = state.lmNewKey;
-    const ex = OFFER_URL + '?utm_source=tiktok&utm_campaign=founding-dec';
-    return `<section class="panel" style="margin-bottom:16px"><div class="panel-head"><h2>1 · The offer page</h2><span class="note">Ads can link here</span></div>
-        <p style="margin:0 0 10px"><a href="${OFFER_URL}" target="_blank" rel="noopener"><b>${OFFER_URL}</b></a> <button class="linkish" type="button" data-lm-copy="${OFFER_URL}">Copy</button></p>
+    const ex = LANDING_URL + '?utm_source=tiktok&utm_campaign=founding-dec';
+    return `<section class="panel" style="margin-bottom:16px"><div class="panel-head"><h2>1 · The landing page</h2><span class="note">Ads can link here</span></div>
+        <p style="margin:0 0 10px"><a href="${LANDING_URL}" target="_blank" rel="noopener"><b>${LANDING_URL}</b></a> <button class="linkish" type="button" data-lm-copy="${LANDING_URL}">Copy</button></p>
         <p class="cell-sub" style="margin:0 0 6px">Ask the firm to add tracking tags to each ad’s link, so HQ shows which ad brought each lead in. For example:</p>
         <p style="margin:0"><code style="word-break:break-all">${esc(ex)}</code> <button class="linkish" type="button" data-lm-copy="${esc(ex)}">Copy</button></p>
         <p class="cell-sub" style="margin:8px 0 0">utm_source = the platform (tiktok, facebook, instagram, google) · utm_campaign = their campaign name · utm_content = the ad. TikTok, Facebook and Google click IDs are picked up automatically.</p></section>
@@ -1859,6 +1900,8 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
       try { await lmRest('lead_partners?id=eq.' + d.lmRevoke, { method: 'PATCH', body: { revoked_at: new Date().toISOString() } }); toast('Key revoked'); addLog('Revoked a lead partner key'); lmLoad(); } catch (err) { toast(err.message); }
       return;
     }
+    if (d.lmGsend) { t.disabled = true; try { await window.RKVR_CLOUD.callFn('gift-admin', { resend: d.lmGsend }); toast('Gift emailed again'); lmLoad(); } catch (err) { t.disabled = false; toast(err.message); } return; }
+    if (d.lmGvoid) { if (!confirmTwice(t, 'Click again to void')) return; try { await window.RKVR_CLOUD.callFn('gift-admin', { void: d.lmGvoid }); toast('Gift voided. Its code no longer works.'); addLog('Voided a gift'); lmLoad(); } catch (err) { toast(err.message); } return; }
     if (d.lmHidekey) { state.lmNewKey = null; render(); return; }
   });
   // "Click again to …": a second click within 4 seconds confirms
@@ -1878,6 +1921,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   });
   document.addEventListener('change', e => {
     const d = e.target.dataset || {};
+    if (e.target.id === 'lm-gf') { state.lmGF = e.target.value; render(); return; }
     if (e.target.id === 'lm-src' || e.target.id === 'lm-st') { state.lmF = Object.assign({}, state.lmF, { [e.target.id === 'lm-src' ? 'source' : 'status']: e.target.value }); state.lmLim = 50; $('#lm-body').innerHTML = lmLeadRows(); return; }
     if (d.lmDd && d.k !== 'name') { const x = lmDraft(state.lm.drips.find(y => y.id === d.lmDd)); x[d.k] = d.k === 'spa_id' ? e.target.value : +e.target.value; return; }
     if (d.lmStep) { const x = lmDraft(state.lm.drips.find(y => y.id === d.lmStep)); x.steps[+d.i][d.k] = e.target.value; return; }   // no redraw here: it would swallow the next click

@@ -2,7 +2,9 @@
 //  • body.booking_id: a booked visit, paid ahead by the client (website, app) or by staff.
 //  • body.visit_id: a visit at the desk (walk-in or checked in), paid on the iPad. Staff only, or the visit's client.
 // The amount always comes from the database, never from the browser. Membership-covered services are free.
+// body.gift_code: a session gift takes $39 off. If that covers everything, the visit is paid on the spot.
 const { reply, stripe, db, caller, allowedReturn, isStaffFor, customerFor, withParam, withSession } = require('../lib/shared');
+const gifts = require('../lib/gifts');
 
 async function activeMember(clientId) {
   if (!clientId) return false;
@@ -53,6 +55,28 @@ exports.handler = async event => {
     amount = lines.reduce((a, l) => a + l.cents, 0);
     if (!amount) return reply(event, 400, { error: 'Nothing is due for this visit.', code: 'nothing_due' });
 
+    // A session gift
+    let gift = null;
+    if (body.gift_code) {
+      const code = String(body.gift_code).trim().toUpperCase();
+      const g = await db('gifts?select=code,kind,status,amount_cents&code=eq.' + encodeURIComponent(code));
+      gift = g && g[0];
+      if (!gift || !['paid', 'sent'].includes(gift.status)) return reply(event, 400, { error: 'That gift code isn’t valid or has already been used.', code: 'bad_gift' });
+      if (gift.kind !== 'session') return reply(event, 400, { error: 'That’s a month gift. Use it when you join RKVR Unlimited.', code: 'wrong_gift' });
+      const off = Math.min(gifts.SESSION_CENTS, amount);
+      if (off >= amount) {   // the gift covers it all: no card needed
+        const used = await db('rpc/redeem_gift', { method: 'POST', body: { p_code: gift.code, p_kind: 'session', p_client: clientId || null, p_for: kind + ':' + id } });
+        if (!used || !used.id) return reply(event, 400, { error: 'That gift code has already been used.', code: 'bad_gift' });
+        const now = new Date().toISOString();
+        if (kind === 'booking') {
+          await db('bookings?id=eq.' + id, { method: 'PATCH', body: { paid_at: now, balance_cents: 0 } });
+          await db('visits?booking_id=eq.' + id + '&paid_at=is.null', { method: 'PATCH', body: { paid_at: now, paid_how: 'gift' } });
+        } else await db('visits?id=eq.' + id, { method: 'PATCH', body: { paid_at: now, paid_how: 'gift' } });
+        return reply(event, 200, { paid: true, by: 'gift' });
+      }
+      gift.off = off;
+    }
+
     let customer;
     if (clientId) {
       const p = await db('profiles?select=id,email,full_name,phone,stripe_customer_id&id=eq.' + clientId);
@@ -61,10 +85,16 @@ exports.handler = async event => {
     const meta = { rkvr_kind: kind, rkvr_id: id, rkvr_spa: spaId, rkvr_client_id: clientId || '' };
     const items = {};
     lines.forEach((l, i) => { items[i] = { quantity: 1, price_data: { currency: 'usd', unit_amount: l.cents, product_data: { name: l.name } } }; });
+    const discounts = {};
+    if (gift) {   // a one-time Stripe coupon for the gift's value; the gift is marked used when the payment goes through
+      const c = await stripe('POST', 'coupons', { amount_off: gift.off, currency: 'usd', duration: 'once', max_redemptions: 1, name: 'RKVR gift ' + gift.code });
+      discounts[0] = { coupon: c.id }; meta.rkvr_gift = gift.code;
+    }
     const session = await stripe('POST', 'checkout/sessions', {
       mode: 'payment',
       customer,
       line_items: items,
+      ...(gift ? { discounts } : {}),
       metadata: meta,
       payment_intent_data: { metadata: meta, description: 'RKVR visit' },
       success_url: withSession(withParam(back, 'paid', id)),

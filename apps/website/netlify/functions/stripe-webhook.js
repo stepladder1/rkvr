@@ -22,6 +22,8 @@ async function syncSubscription(sub) {
     canceled_at: status === 'canceled' ? new Date((sub.canceled_at || sub.ended_at || Date.now() / 1000) * 1000).toISOString() : null
   };
   await db('memberships?on_conflict=stripe_subscription_id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: row });
+  // A month gift used to join: mark it redeemed once the membership is live
+  if (m.rkvr_gift && status === 'active') await db('rpc/redeem_gift', { method: 'POST', body: { p_code: m.rkvr_gift, p_kind: 'month', p_client: m.rkvr_client_id || null, p_for: 'membership' } }).catch(e => console.error('[gift redeem]', e.message));
   return 'membership ' + status;
 }
 
@@ -30,11 +32,23 @@ async function markPaid(session) {
   const m = session.metadata || {};
   if (session.payment_status !== 'paid') return 'payment not finished yet';
   const now = new Date().toISOString();
+  if (m.rkvr_gift && (m.rkvr_kind === 'booking' || m.rkvr_kind === 'visit')) {
+    await db('rpc/redeem_gift', { method: 'POST', body: { p_code: m.rkvr_gift, p_kind: 'session', p_client: m.rkvr_client_id || null, p_for: m.rkvr_kind + ':' + m.rkvr_id } }).catch(e => console.error('[gift redeem]', e.message));
+  }
   if (m.rkvr_kind === 'booking' && m.rkvr_id) {
     await db('bookings?id=eq.' + m.rkvr_id, { method: 'PATCH', body: { paid_at: now, balance_cents: 0, stripe_payment_intent_id: session.payment_intent || null } });
     // Already checked in today? Mark that visit paid too.
     await db('visits?booking_id=eq.' + m.rkvr_id + '&paid_at=is.null', { method: 'PATCH', body: { paid_at: now, paid_how: 'online' } });
     return 'booking paid';
+  }
+  if (m.rkvr_kind === 'gift' && m.rkvr_id) {
+    const rows = await db('gifts?id=eq.' + m.rkvr_id + '&status=eq.pending', { method: 'PATCH', prefer: 'return=representation', body: { status: 'paid', paid_at: now, stripe_payment_intent_id: session.payment_intent || null } });
+    const g = rows && rows[0];
+    if (!g) return 'gift already recorded';
+    // Due now? Email it straight away; otherwise email-cron sends it on the chosen day
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+    if (!g.deliver_on || g.deliver_on <= today) { try { await require('../lib/gifts').deliver(g); } catch (e) { console.error('[gift deliver]', e.message); } }
+    return 'gift paid';
   }
   if (m.rkvr_kind === 'visit' && m.rkvr_id) {
     await db('visits?id=eq.' + m.rkvr_id, { method: 'PATCH', body: { paid_at: now, paid_how: 'online' } });

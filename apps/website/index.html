@@ -1,4 +1,5 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>RKVR · Recovery and Wellness</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+</style></head><body><title>RKVR · Recovery and Wellness</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -422,9 +423,18 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
       home: (LOCS.find(l => l.uuid === p.home_spa_id) || {}).id || '', since: new Date(p.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) };
   }
   const liveDue = keys => S.member ? memberExtra(keys) : keys.map(svcByKey).filter(Boolean).reduce((a, x) => a + x.price, 0);
+  // "Have a gift code?" box: shown next to Pay now and membership checkout
+  const giftBox = () => `<details class="giftbox" style="margin-top:8px"${ui.giftCode ? ' open' : ''}><summary class="linkish small" style="cursor:pointer">Have a gift code?</summary><label class="sr-only" for="gift-code">Gift code</label><input id="gift-code" class="input" placeholder="RKVR-XXXX-XXXX" autocomplete="off" autocapitalize="characters" value="${esc(ui.giftCode || '')}" style="margin-top:6px;max-width:240px;text-transform:uppercase"></details>`;
+  document.addEventListener('input', e => { if (e.target.id === 'gift-code') ui.giftCode = e.target.value; });
+  try { const qc = new URLSearchParams(location.search).get('code'); if (qc) ui.giftCode = qc.toUpperCase().slice(0, 20); } catch (_) {}
+  const giftCode = () => { const el = document.getElementById('gift-code'); const v = (el ? el.value : ui.giftCode || '').trim().toUpperCase(); return v || undefined; };
   async function payBooking(id, btn) {
     if (btn) { btn.disabled = true; btn.textContent = 'Opening secure checkout…'; }
-    try { const r = await C.callFn('visit-checkout', { booking_id: id, return_url: location.origin + location.pathname + '#account' }); location.href = r.url; }
+    try {
+      const r = await C.callFn('visit-checkout', { booking_id: id, gift_code: giftCode(), return_url: location.origin + location.pathname + '#account' });
+      if (r.paid) { ui.giftCode = ''; toast('Paid with your gift ✓'); await loadMyBookings(); go('account'); return; }
+      location.href = r.url;
+    }
     catch (e) { if (btn) { btn.disabled = false; btn.textContent = 'Pay now'; } toast(e.message); }
   }
   async function joinWaitlist(slug, email) {
@@ -799,7 +809,7 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
       <div style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px">${items.length ? items.map((p, i) => `<div class="line-item">${thumb(p)}<span><b>${esc(p.name)}</b><br><span class="muted small">${esc(p.sub)}</span></span><span style="text-align:right"><b>${money(p.price)}${p.per || ''}</b><br><button class="linkish small" data-remove="${i}">Remove</button></span></div>`).join('')
         : `<p class="muted">Your cart is empty.</p><div style="display:grid;gap:8px">${S.member ? '' : `<button class="btn" data-add="${CART_MEMBER}">Add membership · $${PLAN.founding}/month</button>`}<button class="btn" data-go="services">Browse services</button><button class="btn" data-go="shop">Shop products</button></div>`}
         ${items.length && !hasMember && !S.member ? `<div class="notice" style="margin-top:4px"><b>Members get unlimited recovery for $${PLAN.founding} a month.</b> <button class="linkish" data-add="${CART_MEMBER}">Add membership</button></div>` : ''}</div>
-      ${items.length ? `<div class="total"><span>Due today</span><b>${money(total)}</b></div><p class="note">${hasMember ? (PRE_OPEN() ? 'Membership: nothing charged until opening day, ' + PLAN.billsFromLabel + ', then $' + PLAN.founding + ' a month (founding rate). ' : 'Membership renews monthly at $' + PLAN.founding + ' (founding rate). ') : ''}${items.some(p => p.kind === 'svc') ? (LIVE ? 'Services: pick a time, then pay when you book. ' : 'Services are prepaid; book them any time in My RKVR. ') : ''}${goods ? (goods >= 50 ? 'Free shipping on products. ' : 'Add ' + money(50 - goods) + ' in products for free shipping. ') : ''}${LIVE ? (goods && !hasMember && !items.some(p => p.kind === 'svc') ? 'Shop checkout opens soon.' : '') : 'Nothing is charged in this preview.'}</p><button class="btn btn-primary" id="checkout" ${LIVE && S.user && goods && !hasMember && !items.some(p => p.kind === 'svc') ? 'disabled' : ''}>${S.user ? (LIVE ? (hasMember ? 'Check out · membership' : items.some(p => p.kind === 'svc') ? 'Pick a time and pay' : 'Shop checkout opens soon') : 'Check out · ' + money(total)) : 'Sign in to check out'}</button>` : ''}
+      ${items.length ? `<div class="total"><span>Due today</span><b>${money(total)}</b></div><p class="note">${hasMember ? (PRE_OPEN() ? 'Membership: nothing charged until opening day, ' + PLAN.billsFromLabel + ', then $' + PLAN.founding + ' a month (founding rate). ' : 'Membership renews monthly at $' + PLAN.founding + ' (founding rate). ') : ''}${items.some(p => p.kind === 'svc') ? (LIVE ? 'Services: pick a time, then pay when you book. ' : 'Services are prepaid; book them any time in My RKVR. ') : ''}${goods ? (goods >= 50 ? 'Free shipping on products. ' : 'Add ' + money(50 - goods) + ' in products for free shipping. ') : ''}${LIVE ? (goods && !hasMember && !items.some(p => p.kind === 'svc') ? 'Shop checkout opens soon.' : '') : 'Nothing is charged in this preview.'}</p>${LIVE && hasMember ? giftBox() : ''}<button class="btn btn-primary" id="checkout" ${LIVE && S.user && goods && !hasMember && !items.some(p => p.kind === 'svc') ? 'disabled' : ''}>${S.user ? (LIVE ? (hasMember ? 'Check out · membership' : items.some(p => p.kind === 'svc') ? 'Pick a time and pay' : 'Shop checkout opens soon') : 'Check out · ' + money(total)) : 'Sign in to check out'}</button>` : ''}
     </aside>`;
   }
 
@@ -929,7 +939,7 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
   function aVisits() {
     const up = upcoming(8);
     const pre = S.prepaid || [];
-    return (pre.length ? `<div class="card" style="margin-bottom:16px"><h3>Prepaid, ready to book</h3>${pre.map(x => `<div class="kv"><span>${esc(x.name)}</span><button class="btn btn-sm btn-primary" data-book-svc="${x.key}">Book</button></div>`).join('')}</div>` : '') + `<div class="card"><h3>Upcoming</h3>${up.length ? up.map(o => visitRow(o)).join('') : '<p class="muted">Nothing booked. <button class="linkish" data-go="book">Book a visit</button></p>'}</div>`;
+    return (pre.length ? `<div class="card" style="margin-bottom:16px"><h3>Prepaid, ready to book</h3>${pre.map(x => `<div class="kv"><span>${esc(x.name)}</span><button class="btn btn-sm btn-primary" data-book-svc="${x.key}">Book</button></div>`).join('')}</div>` : '') + `<div class="card"><h3>Upcoming</h3>${up.length ? up.map(o => visitRow(o)).join('') : '<p class="muted">Nothing booked. <button class="linkish" data-go="book">Book a visit</button></p>'}${LIVE && up.some(o => !o.b.paid && o.b.repeat === 'once') ? giftBox() : ''}</div>`;
   }
   function aCalendar() {
     const base = new Date(TODAY.getFullYear(), TODAY.getMonth() + ui.calOffset, 1), y = base.getFullYear(), m = base.getMonth();
@@ -1013,7 +1023,7 @@ footer button { display: block; background: none; border: 0; padding: 3px 0; col
         }
         if (S.member) { S.cart = S.cart.filter(x => x !== CART_MEMBER); save(); render(); toast('You’re already a member.'); return; }
         t.disabled = true; t.textContent = 'Opening secure checkout…';
-        C.callFn('membership-checkout', { return_url: location.origin + location.pathname + '#account' })
+        C.callFn('membership-checkout', { gift_code: giftCode(), return_url: location.origin + location.pathname + '#account' })
           .then(r => { location.href = r.url; }, err => { t.disabled = false; t.textContent = 'Check out'; if (err.code === 'already_member') { S.cart = S.cart.filter(x => x !== CART_MEMBER); save(); loadMember().then(render); } toast(err.message); });
         return;
       }

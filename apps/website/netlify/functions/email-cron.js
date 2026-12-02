@@ -24,6 +24,12 @@ exports.handler = async () => {
     done.enrolled = await db('rpc/enroll_leads', { method: 'POST', body: {} });
     if (!mail.configured()) return { statusCode: 200, body: JSON.stringify(Object.assign(done, { note: 'Resend not set up' })) };
 
+    // Gifts due today (or paid while email wasn't set up yet)
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+    const dueGifts = await db('gifts?select=*&status=eq.paid&sent_at=is.null&or=(deliver_on.is.null,deliver_on.lte.' + today + ')&order=paid_at&limit=20');
+    const earlyMorning = localParts('America/Los_Angeles').hour < 7;   // scheduled gifts land from 7 AM, not at midnight
+    for (const g of dueGifts || []) { if (g.deliver_on === today && earlyMorning) continue; const r = await require('../lib/gifts').deliver(g); if (r.ok) done.gifts = (done.gifts || 0) + 1; await sleep(550); }
+
     const due = await db('drip_enrollments?select=id,step,drip_id,lead_id&status=eq.active&next_at=lte.' + new Date().toISOString() + '&order=next_at&limit=' + (MAX * 3));
     if (!due || !due.length) return { statusCode: 200, body: JSON.stringify(done) };
 

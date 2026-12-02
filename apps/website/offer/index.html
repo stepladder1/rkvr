@@ -27,7 +27,7 @@ html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.55; }
 h1, h2, h3, p { margin: 0; }
 a { color: inherit; }
-button, input { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [hidden] { display: none !important; }
 img { display: block; max-width: 100%; }
@@ -129,6 +129,28 @@ details ul { margin: 0; padding-left: 18px; }
 footer { padding: 28px 0 96px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); }
 footer .links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
 
+
+.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: -8px -8px 18px; }
+.tabs button { min-height: 44px; padding: 6px 4px; border: 1px solid var(--line-strong); background: transparent; font-size: 12.5px; font-weight: 700; line-height: 1.15; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.price-line { margin: 6px 0 2px; font-size: 15px; }
+.price-line b { font-family: var(--display); font-size: 30px; letter-spacing: .01em; }
+fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
+legend { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 0; margin-bottom: 6px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+textarea.input { resize: vertical; min-height: 60px; font-size: 15px; }
+.label { font-size: 14px; font-weight: 600; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-strong); padding: 8px 10px; font-size: 13.5px; cursor: pointer; }
+.seg input { accent-color: var(--accent); margin: 0; }
+.seg label:has(input:checked) { border-color: var(--fg); }
+.code-box summary { cursor: pointer; font-size: 14px; color: var(--muted); }
+.code-box input { margin-top: 8px; text-transform: uppercase; }
+.code-show { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border: 1px dashed var(--line-strong); padding: 14px; margin: 16px 0 8px; }
+.code-show b { font-family: ui-monospace, Menlo, monospace; font-size: 20px; letter-spacing: .06em; }
+.linkish { background: none; border: 0; color: var(--accent-text); font-weight: 700; cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 440px) { .two { grid-template-columns: 1fr; } .tabs { grid-template-columns: 1fr 1fr; } }
+
 /* Phones: a CTA that's always in reach */
 .sticky { display: none; }
 
@@ -171,30 +193,102 @@ footer .links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px;
       <p class="eyebrow">Opening soon · Mission Valley, San Diego</p>
       <h1 class="display">Unlimited <span>recovery.</span></h1>
       <p class="lede">Cryotherapy, red light, compression and massage chairs under one roof. <b>Your first session is free.</b> Then $99 a month for unlimited founding membership.</p>
-      <div class="chips"><span class="chip">Any room, on us</span><span class="chip">No card needed</span><span class="chip">$99/mo founding rate</span></div>
+      <div class="chips"><span class="chip">$99/mo founding rate</span><span class="chip">Nothing charged until Feb 1</span><span class="chip">First session free</span><span class="chip">Gift it for the holidays</span></div>
     </div>
 
     <div class="card" id="claim">
-      <div id="form-view">
-        <h2>Claim your free session</h2>
-        <p class="muted" style="font-size:15px">Save your spot now. Booking opens February 1, 2027, and we’ll email you the moment it does.</p>
-        <form id="lead-form" novalidate>
-          <div class="field"><label for="f-first">First name</label><input class="input" id="f-first" name="first_name" autocomplete="given-name" required></div>
-          <div class="field"><label for="f-email">Email</label><input class="input" id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required></div>
-          <div class="field"><label for="f-phone">Mobile <span class="opt">(optional)</span></label><input class="input" id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel"></div>
-          <label class="check"><input type="checkbox" id="f-sms"> <span>Text me when booking opens and with RKVR offers. Msg &amp; data rates may apply. Reply STOP to opt out. <a href="https://rkvr-full-scroll.netlify.app/legal/#sms" target="_blank" rel="noopener">Text terms</a></span></label>
-          <div class="hp" aria-hidden="true"><label for="f-company">Company</label><input id="f-company" name="company" tabindex="-1" autocomplete="off"></div>
-          <p class="err" id="f-err" role="alert" hidden></p>
-          <button class="btn btn-primary" type="submit" id="f-submit">Claim my free session →</button>
-          <p class="fine">New guests 18+. One per person, any room, no card needed. Photo ID, waiver and health screening required. <a href="https://rkvr-full-scroll.netlify.app/legal/#terms" target="_blank" rel="noopener">Offer terms</a>. By sending, you agree to get emails from RKVR. Unsubscribe any time.</p>
-        </form>
+      <div class="tabs" role="tablist" aria-label="Choose an option">
+        <button type="button" role="tab" id="t-join" aria-controls="p-join" aria-selected="true" data-tab="join">Join now</button>
+        <button type="button" role="tab" id="t-month" aria-controls="p-month" aria-selected="false" data-tab="month">Gift a month</button>
+        <button type="button" role="tab" id="t-session" aria-controls="p-session" aria-selected="false" data-tab="session">Gift a session</button>
+        <button type="button" role="tab" id="t-keep" aria-controls="p-keep" aria-selected="false" data-tab="keep">Keep me informed</button>
       </div>
-      <div id="done-view" hidden aria-live="polite">
-        <p class="eyebrow">You’re on the list</p>
-        <h2 style="margin-top:8px">Your free session is saved</h2>
-        <p class="muted" id="done-msg">Booking opens February 1, 2027. We’ll email you that morning so you can pick your room and time first.</p>
-        <p class="muted" style="margin-top:10px">Check your inbox for a welcome email from RKVR.</p>
-        <a class="btn" href="#rooms" style="margin-top:16px;width:100%">See the four rooms</a>
+
+      <!-- Join now -->
+      <div role="tabpanel" id="p-join" aria-labelledby="t-join" class="pane">
+        <div id="join-form-view">
+          <h2>Become a founding member</h2>
+          <p class="price-line"><b>$99</b>/month, unlimited · <span class="muted">billing starts on opening day, February 1, 2027</span></p>
+          <form id="join-form" novalidate>
+            <div class="field"><label for="j-name">Full name</label><input class="input" id="j-name" autocomplete="name" required></div>
+            <div class="field"><label for="j-email">Email</label><input class="input" id="j-email" type="email" autocomplete="email" inputmode="email" required></div>
+            <div class="field"><label for="j-phone">Mobile <span class="opt">(optional)</span></label><input class="input" id="j-phone" type="tel" autocomplete="tel" inputmode="tel"></div>
+            <details class="code-box" id="j-code-box"><summary>Have a gift code?</summary><input class="input" id="j-code" aria-label="Gift code" placeholder="RKVR-XXXX-XXXX" autocomplete="off" autocapitalize="characters"></details>
+            <p class="err" id="j-err" role="alert" hidden></p>
+            <button class="btn btn-primary" type="submit" id="j-submit">Continue to secure checkout →</button>
+            <p class="fine">Nothing is charged today. Your first $99 is charged on opening day, then monthly; your rate stays $99 while you’re a member. Cancel with 30 days’ notice, or before your first charge and pay nothing. <a href="https://rkvr-full-scroll.netlify.app/legal/#terms" target="_blank" rel="noopener">Terms</a></p>
+          </form>
+        </div>
+        <div id="join-done" hidden aria-live="polite">
+          <p class="eyebrow">Welcome to RKVR</p>
+          <h2 style="margin-top:8px">You’re a founding member</h2>
+          <p class="muted">Your $99 rate is locked in. Nothing is charged until opening day, February 1, 2027. We’ll email you when booking opens.</p>
+          <p class="muted" style="margin-top:10px">Sign in to the RKVR app with the same email to see your membership.</p>
+          <a class="btn" href="https://rkvrclient.netlify.app" style="margin-top:16px;width:100%">Get the RKVR app</a>
+        </div>
+      </div>
+
+      <!-- Gift a month / Gift a session (one form) -->
+      <div role="tabpanel" id="p-gift" aria-labelledby="t-month" class="pane" hidden>
+        <div id="gift-form-view">
+          <h2 id="g-title">Gift a month of RKVR</h2>
+          <p class="price-line" id="g-price"><b>$99</b> · a month of unlimited recovery</p>
+          <form id="gift-form" novalidate>
+            <fieldset><legend>To</legend>
+              <div class="two"><div class="field"><label for="g-rname">Their name</label><input class="input" id="g-rname" autocomplete="off" required></div>
+              <div class="field"><label for="g-remail">Their email</label><input class="input" id="g-remail" type="email" inputmode="email" autocomplete="off" required></div></div>
+              <div class="field"><label for="g-msg">Message <span class="opt">(optional)</span></label><textarea class="input" id="g-msg" rows="2" maxlength="500" placeholder="Merry Christmas! Let’s go together."></textarea></div>
+            </fieldset>
+            <fieldset><legend>From</legend>
+              <div class="two"><div class="field"><label for="g-bname">Your name</label><input class="input" id="g-bname" autocomplete="name" required></div>
+              <div class="field"><label for="g-bemail">Your email</label><input class="input" id="g-bemail" type="email" inputmode="email" autocomplete="email" required></div></div>
+            </fieldset>
+            <div class="field"><span class="label">When should we email it?</span>
+              <div class="seg" role="radiogroup" aria-label="When to send">
+                <label><input type="radio" name="g-when" value="now" checked> Right away</label>
+                <label><input type="radio" name="g-when" value="xmas"> Christmas morning</label>
+                <label><input type="radio" name="g-when" value="date"> On a date</label>
+              </div>
+              <input class="input" id="g-date" type="date" aria-label="Send on" hidden>
+            </div>
+            <p class="err" id="g-err" role="alert" hidden></p>
+            <button class="btn btn-primary" type="submit" id="g-submit">Continue to secure checkout →</button>
+            <p class="fine" id="g-fine">They get an email with a gift code to use when they join. You’ll see the code after you pay, too.</p>
+          </form>
+        </div>
+        <div id="gift-done" hidden aria-live="polite">
+          <p class="eyebrow">Gift bought</p>
+          <h2 style="margin-top:8px">Thank you!</h2>
+          <p class="muted" id="gd-msg">Your gift is on its way.</p>
+          <div class="code-show"><span class="muted">Gift code</span><b id="gd-code">…</b><button class="linkish" type="button" id="gd-copy">Copy</button></div>
+          <p class="fine">Keep this code: if their email goes missing, you can pass it on yourself.</p>
+          <button class="btn" type="button" id="gd-again" style="margin-top:14px;width:100%">Send another gift</button>
+        </div>
+      </div>
+
+      <!-- Keep me informed -->
+      <div role="tabpanel" id="p-keep" aria-labelledby="t-keep" class="pane" hidden>
+        <div id="form-view">
+          <h2>Keep me informed</h2>
+          <p class="muted" style="font-size:15px">Booking opens February 1, 2027. We’ll email you the moment it does, and your first session is free.</p>
+          <form id="lead-form" novalidate>
+            <div class="field"><label for="f-first">First name</label><input class="input" id="f-first" name="first_name" autocomplete="given-name" required></div>
+            <div class="field"><label for="f-email">Email</label><input class="input" id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required></div>
+            <div class="field"><label for="f-phone">Mobile <span class="opt">(optional)</span></label><input class="input" id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel"></div>
+            <label class="check"><input type="checkbox" id="f-sms"> <span>Text me when booking opens and with RKVR offers. Msg &amp; data rates may apply. Reply STOP to opt out. <a href="https://rkvr-full-scroll.netlify.app/legal/#sms" target="_blank" rel="noopener">Text terms</a></span></label>
+            <div class="hp" aria-hidden="true"><label for="f-company">Company</label><input id="f-company" name="company" tabindex="-1" autocomplete="off"></div>
+            <p class="err" id="f-err" role="alert" hidden></p>
+            <button class="btn btn-primary" type="submit" id="f-submit">Keep me informed →</button>
+            <p class="fine">First session free for new guests 18+, one per person, any room. Photo ID, waiver and health screening required. <a href="https://rkvr-full-scroll.netlify.app/legal/#terms" target="_blank" rel="noopener">Offer terms</a>. By sending, you agree to get emails from RKVR. Unsubscribe any time.</p>
+          </form>
+        </div>
+        <div id="done-view" hidden aria-live="polite">
+          <p class="eyebrow">You’re on the list</p>
+          <h2 style="margin-top:8px">We’ll be in touch</h2>
+          <p class="muted" id="done-msg">Booking opens February 1, 2027. We’ll email you that morning, and your first session is free.</p>
+          <p class="muted" style="margin-top:10px">Check your inbox for a welcome email from RKVR.</p>
+          <a class="btn" href="#rooms" style="margin-top:16px;width:100%">See the four rooms</a>
+        </div>
       </div>
     </div>
   </div>
@@ -243,7 +337,7 @@ footer .links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px;
       <div class="pass"><b>$0</b><span>First session free</span><p>Any room, one per person. The easiest way to try RKVR.</p></div>
       <div class="pass"><b>$39</b><span>Single session</span><p>One session in the room of your choice.</p></div>
       <div class="pass"><b>$69</b><span>Day pass</span><p>Unlimited sessions in every room for 24 hours from your first session. Do all four.</p></div>
-      <a class="btn btn-primary" href="#claim" data-track="pricing-claim">Claim your free session →</a>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><a class="btn btn-primary" href="#join" data-track="pricing-join">Join now</a><a class="btn" href="#gift-month" data-track="pricing-gift">Gift RKVR</a></div>
     </div>
   </div>
   <p class="fine" style="margin-top:16px">*Founding rate offered until February 2027; members who join after that pay $149/mo. Renews monthly until you cancel. Cancel anytime online with 30 days’ notice. Nothing charged until opening day. Unlimited means no per-session charge; bookings depend on availability. <a href="https://rkvr-full-scroll.netlify.app/legal/#cancellation" target="_blank" rel="noopener">Cancellation policy</a></p>
@@ -251,9 +345,9 @@ footer .links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px;
 
 <section class="band"><div class="wrap">
   <p class="eyebrow">How it works</p>
-  <h2 class="big">Claim. Book. Recover.</h2>
+  <h2 class="big">Join. Book. Recover.</h2>
   <div class="steps" style="margin-top:22px">
-    <div class="step"><b>1 · Claim your free session</b><p>Takes 20 seconds. No card needed.</p></div>
+    <div class="step"><b>1 · Join, or get on the list</b><p>Founding members pay nothing until opening day. Or just keep informed.</p></div>
     <div class="step"><b>2 · Book when booking opens</b><p>February 1, 2027. Pick a room and a time; we’ll email you the moment it opens.</p></div>
     <div class="step"><b>3 · Scan in at the door</b><p>Show the code in your RKVR account. No line at the desk.</p></div>
   </div>
@@ -290,7 +384,7 @@ footer .links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px;
   <p class="eyebrow">Your first session is free</p>
   <h2>Recover.<br>Repeat.</h2>
   <p class="muted" style="max-width:44ch;margin:0 auto 22px">Try any room free. Then unlimited cryo, red light, compression and massage for $99 a month.</p>
-  <a class="btn btn-primary" href="#claim" data-track="final-claim">Claim your free session →</a>
+  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><a class="btn btn-primary" href="#join" data-track="final-join">Join now · $99/mo</a><a class="btn" href="#gift-month" data-track="final-gift">Gift a month</a><a class="btn" href="#keep" data-track="final-keep">Keep me informed</a></div>
 </div></section>
 </main>
 
@@ -298,47 +392,149 @@ footer .links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px;
   <div class="links"><a href="https://rkvr-full-scroll.netlify.app/legal/#terms">Terms</a><a href="https://rkvr-full-scroll.netlify.app/legal/#cancellation">Cancellation &amp; refunds</a><a href="https://rkvr-full-scroll.netlify.app/legal/#privacy">Privacy</a><a href="https://rkvr-full-scroll.netlify.app/legal/#waiver">Health, safety &amp; risk</a><a href="https://rkvr-full-scroll.netlify.app/legal/#sms">Text message terms</a><a href="https://rkvr-full-scroll.netlify.app/legal/#accessibility">Accessibility</a></div>
 </div></footer>
 
-<div class="sticky" id="sticky"><span><b>First session free</b><br>Then $99/mo unlimited</span><a class="btn btn-primary" href="#claim">Claim it →</a></div>
+<div class="sticky" id="sticky"><span><b>$99/mo, unlimited</b><br>Nothing charged until Feb 1</span><a class="btn btn-primary" href="#join">Join now</a><a class="btn" href="#gift-month" style="border-color:var(--line-strong)">Gift</a></div>
 
 <script>
 (() => {
   const $ = s => document.querySelector(s);
+  const FN = '/.netlify/functions/';
   const started = Date.now();
+  const q = new URLSearchParams(location.search);
+
   // Where this visitor came from: UTM tags and ad click IDs, kept for the visit
   const KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'ttclid', 'fbclid', 'gclid', 'gbraid', 'wbraid', 'source'];
   let attr = {};
   try { attr = JSON.parse(sessionStorage.getItem('rkvr-attr') || '{}'); } catch (_) {}
-  const q = new URLSearchParams(location.search);
   if (KEYS.some(k => q.get(k))) { attr = {}; KEYS.forEach(k => { if (q.get(k)) attr[k] = q.get(k).slice(0, 200); }); attr.landing_url = location.href.slice(0, 500); }
   if (!attr.landing_url) attr.landing_url = location.href.slice(0, 500);
   try { sessionStorage.setItem('rkvr-attr', JSON.stringify(attr)); } catch (_) {}
 
-  // Phones: hide the sticky button while the form itself is on screen
-  const sticky = $('#sticky');
-  if ('IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(e => sticky.classList.toggle('away', e.isIntersecting)), { threshold: .2 }).observe($('#claim'));
+  const post = async (fn, body) => {
+    const res = await fetch(FN + fn, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error(data.error || 'Something went wrong. Please try again.'); e.code = data.code; throw e; }
+    return data;
+  };
+  const friendly = e => e.message === 'Failed to fetch' || e.message === 'Load failed' ? 'We couldn’t reach RKVR. Check your connection and try again.' : e.message;
+  const showErr = (id, m) => { const el = $(id); el.textContent = m || ''; el.hidden = !m; };
+  const isEmail = v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+  const here = () => location.origin + location.pathname;
 
-  const err = m => { const e = $('#f-err'); e.textContent = m || ''; e.hidden = !m; };
-  $('#lead-form').addEventListener('submit', async ev => {
-    ev.preventDefault(); err('');
-    const first = $('#f-first').value.trim(), email = $('#f-email').value.trim();
-    if (!first) { err('Please add your first name.'); $('#f-first').focus(); return; }
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err('Please enter a valid email address.'); $('#f-email').focus(); return; }
-    const b = $('#f-submit'); b.disabled = true; b.textContent = 'Saving…';
-    const body = Object.assign({}, attr, { first_name: first, email, phone: $('#f-phone').value.trim(), sms_opt_in: $('#f-sms').checked,
-      spa: 'mission-valley', company: $('#f-company').value, elapsed_ms: Date.now() - started });
+  // ---- tabs: Join now · Gift a month · Gift a session · Keep me informed ----
+  const TABS = { join: 'p-join', month: 'p-gift', session: 'p-gift', keep: 'p-keep' };
+  const HASH = { join: 'join', 'gift-month': 'month', 'gift-session': 'session', keep: 'keep', claim: 'keep' };
+  let giftKind = 'month';
+  function setTab(t, scroll) {
+    document.querySelectorAll('.tabs [role=tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+    Object.values(TABS).forEach(id => { $('#' + id).hidden = true; });
+    $('#' + TABS[t]).hidden = false;
+    if (t === 'month' || t === 'session') {
+      giftKind = t;
+      $('#p-gift').setAttribute('aria-labelledby', 't-' + t);
+      $('#g-title').textContent = t === 'month' ? 'Gift a month of RKVR' : 'Gift an RKVR session';
+      $('#g-price').innerHTML = t === 'month' ? '<b>$99</b> · a month of unlimited recovery' : '<b>$39</b> · one session in any room';
+      $('#g-fine').textContent = t === 'month' ? 'They get an email with a gift code to use when they join: their first month is free. You’ll see the code after you pay, too.'
+        : 'They get an email with a gift code for one session in any room, to use when they pay. You’ll see the code after you pay, too.';
+      $('#g-submit').textContent = 'Continue to secure checkout · ' + (t === 'month' ? '$99' : '$39') + ' →';
+    }
+    if (scroll) $('#claim').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { setTab(b.dataset.tab); history.replaceState(null, '', location.search + '#' + ({ month: 'gift-month', session: 'gift-session' }[b.dataset.tab] || b.dataset.tab)); } });
+  document.querySelector('.tabs').addEventListener('keydown', e => {
+    const tabs = [...document.querySelectorAll('.tabs [role=tab]')], i = tabs.indexOf(document.activeElement);
+    if (i < 0 || !['ArrowRight', 'ArrowLeft'].includes(e.key)) return;
+    const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; n.focus(); n.click();
+  });
+  const fromHash = () => { const h = location.hash.replace('#', ''); if (HASH[h]) { setTab(HASH[h], true); return true; } return false; };
+  window.addEventListener('hashchange', fromHash);
+  if (!fromHash()) setTab('join');
+
+  // A gift code in the link (from a gift email): fill it in
+  if (q.get('code')) { $('#j-code').value = q.get('code').toUpperCase().slice(0, 20); $('#j-code-box').open = true; }
+
+  // ---- Join now ----
+  $('#join-form').addEventListener('submit', async ev => {
+    ev.preventDefault(); showErr('#j-err');
+    const name = $('#j-name').value.trim(), email = $('#j-email').value.trim();
+    if (!name) { showErr('#j-err', 'Please add your name.'); $('#j-name').focus(); return; }
+    if (!isEmail(email)) { showErr('#j-err', 'Please enter a valid email address.'); $('#j-email').focus(); return; }
+    const b = $('#j-submit'); b.disabled = true; b.textContent = 'Opening secure checkout…';
     try {
-      const res = await fetch('/.netlify/functions/lead-capture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
-      if (data.member) $('#done-msg').textContent = 'Good news: you’re already an RKVR member. We’ll email you when booking opens on February 1, 2027.';
-      $('#form-view').hidden = true; $('#done-view').hidden = false; sticky.hidden = true;
-      $('#claim').scrollIntoView({ block: 'center' });
-      try { window.rkvrTrackLead && window.rkvrTrackLead({ email }); } catch (_) {}
+      const r = await post('membership-checkout', { guest: { name, email, phone: $('#j-phone').value.trim() }, gift_code: $('#j-code').value.trim() || undefined, return_url: here() + '#join' });
+      try { window.rkvrTrackLead && window.rkvrTrackLead({ email, kind: 'join' }); } catch (_) {}
+      location.href = r.url;
     } catch (e) {
-      err(e.message === 'Failed to fetch' || e.message === 'Load failed' ? 'We couldn’t reach RKVR. Check your connection and try again.' : e.message);
-      b.disabled = false; b.textContent = 'Claim my free session →';
+      showErr('#j-err', e.code === 'already_member' ? 'You’re already an RKVR member. Sign in to the RKVR app to see your membership.' : friendly(e));
+      b.disabled = false; b.textContent = 'Continue to secure checkout →';
     }
   });
+  if (q.get('joined')) { setTab('join', true); $('#join-form-view').hidden = true; $('#join-done').hidden = false; }
+
+  // ---- Gifts ----
+  const when = () => (document.querySelector('input[name=g-when]:checked') || {}).value;
+  document.querySelectorAll('input[name=g-when]').forEach(r => r.addEventListener('change', () => { $('#g-date').hidden = when() !== 'date'; if (when() === 'date') $('#g-date').focus(); }));
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+  $('#g-date').min = today;
+  const XMAS = today <= today.slice(0, 4) + '-12-25' ? today.slice(0, 4) + '-12-25' : (+today.slice(0, 4) + 1) + '-12-25';
+  $('#gift-form').addEventListener('submit', async ev => {
+    ev.preventDefault(); showErr('#g-err');
+    const f = { kind: giftKind, recipient_name: $('#g-rname').value.trim(), recipient_email: $('#g-remail').value.trim(), message: $('#g-msg').value.trim(),
+      buyer_name: $('#g-bname').value.trim(), buyer_email: $('#g-bemail').value.trim() };
+    if (!f.recipient_name) { showErr('#g-err', 'Please add their name.'); $('#g-rname').focus(); return; }
+    if (!isEmail(f.recipient_email)) { showErr('#g-err', 'Please enter their email address.'); $('#g-remail').focus(); return; }
+    if (!f.buyer_name) { showErr('#g-err', 'Please add your name.'); $('#g-bname').focus(); return; }
+    if (!isEmail(f.buyer_email)) { showErr('#g-err', 'Please enter your email address.'); $('#g-bemail').focus(); return; }
+    f.deliver_on = when() === 'xmas' ? XMAS : when() === 'date' ? $('#g-date').value : null;
+    if (when() === 'date' && !f.deliver_on) { showErr('#g-err', 'Pick the day to send it.'); $('#g-date').focus(); return; }
+    f.return_url = here() + '#gift-' + giftKind;
+    const b = $('#g-submit'), was = b.textContent; b.disabled = true; b.textContent = 'Opening secure checkout…';
+    try { const r = await post('gift-checkout', f); location.href = r.url; }
+    catch (e) { showErr('#g-err', friendly(e)); b.disabled = false; b.textContent = was; }
+  });
+  // Back from paying for a gift: show the code
+  if (q.get('gift') && q.get('cs')) {
+    setTab(location.hash === '#gift-session' ? 'session' : 'month', true);
+    $('#gift-form-view').hidden = true; $('#gift-done').hidden = false;
+    (async () => {
+      for (let i = 0; i < 6; i++) {
+        try {
+          const r = await post('gift-status', { gift_id: q.get('gift'), session_id: q.get('cs') });
+          if (r.paid && r.gift) {
+            const g = r.gift, to = g.recipient_name || g.recipient_email;
+            $('#gd-code').textContent = g.code;
+            const d = g.deliver_on ? new Date(g.deliver_on + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
+            $('#gd-msg').textContent = d ? `We’ll email ${to} their gift on ${d}.` : (g.status === 'sent' ? `We’ve emailed ${to} their gift.` : `We’ll email ${to} their gift shortly.`);
+            return;
+          }
+        } catch (e) { $('#gd-msg').textContent = friendly(e); return; }
+        await new Promise(r => setTimeout(r, 1500));
+      }
+      $('#gd-msg').textContent = 'Your payment is still processing. Your gift code will be emailed to you as soon as it’s done.';
+      $('#gd-code').textContent = '—';
+    })();
+  }
+  $('#gd-copy').addEventListener('click', async () => { const c = $('#gd-code').textContent; try { await navigator.clipboard.writeText(c); $('#gd-copy').textContent = 'Copied'; } catch (_) { window.prompt('Copy your gift code:', c); } });
+  $('#gd-again').addEventListener('click', () => { $('#gift-done').hidden = true; $('#gift-form-view').hidden = false; $('#gift-form').reset(); $('#g-date').hidden = true; history.replaceState(null, '', location.pathname + '#gift-' + giftKind); });
+
+  // ---- Keep me informed (a lead) ----
+  $('#lead-form').addEventListener('submit', async ev => {
+    ev.preventDefault(); showErr('#f-err');
+    const first = $('#f-first').value.trim(), email = $('#f-email').value.trim();
+    if (!first) { showErr('#f-err', 'Please add your first name.'); $('#f-first').focus(); return; }
+    if (!isEmail(email)) { showErr('#f-err', 'Please enter a valid email address.'); $('#f-email').focus(); return; }
+    const b = $('#f-submit'); b.disabled = true; b.textContent = 'Saving…';
+    try {
+      const data = await post('lead-capture', Object.assign({}, attr, { first_name: first, email, phone: $('#f-phone').value.trim(), sms_opt_in: $('#f-sms').checked,
+        spa: 'mission-valley', company: $('#f-company').value, elapsed_ms: Date.now() - started }));
+      if (data.member) $('#done-msg').textContent = 'Good news: you’re already an RKVR member. We’ll email you when booking opens on February 1, 2027.';
+      $('#form-view').hidden = true; $('#done-view').hidden = false;
+      try { window.rkvrTrackLead && window.rkvrTrackLead({ email }); } catch (_) {}
+    } catch (e) { showErr('#f-err', friendly(e)); b.disabled = false; b.textContent = 'Keep me informed →'; }
+  });
+
+  // Phones: hide the sticky buttons while the card itself is on screen
+  const sticky = $('#sticky');
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(e => sticky.classList.toggle('away', e.isIntersecting)), { threshold: .15 }).observe($('#claim'));
 })();
 </script>
 </body>

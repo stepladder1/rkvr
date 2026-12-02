@@ -95,6 +95,8 @@ main { flex: 1; padding: 20px 20px calc(env(safe-area-inset-bottom, 0px) + 96px)
 .welcome { min-height: 100vh; min-height: 100dvh; padding: calc(env(safe-area-inset-top, 0px) + 28px) 24px calc(env(safe-area-inset-bottom, 0px) + 28px); display: flex; flex-direction: column; gap: 18px; max-width: 520px; margin: 0 auto; }
 .kv { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .kv:last-child { border-bottom: 0; }
+.giftbox summary { cursor: pointer; font-size: 14px; color: var(--muted); }
+.giftbox input { margin-top: 6px; text-transform: uppercase; }
 </style>
 </head>
 <body>
@@ -172,6 +174,9 @@ main { flex: 1; padding: 20px 20px calc(env(safe-area-inset-bottom, 0px) + 96px)
   const MONTHLY = () => S.plan ? S.plan.founding_price_cents || S.plan.price_cents : 9900;
   const preOpen = () => !!(S.plan && S.plan.billing_starts && Date.now() < Date.parse(S.plan.billing_starts + 'T15:00:00Z'));
   const billsLabel = () => S.plan && S.plan.billing_starts ? new Date(S.plan.billing_starts + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
+  const giftBox = () => `<details class="giftbox" style="margin-top:10px"${S.giftCode ? ' open' : ''}><summary>Have a gift code?</summary><input id="gift-code" class="input" aria-label="Gift code" placeholder="RKVR-XXXX-XXXX" autocomplete="off" autocapitalize="characters" value="${esc(S.giftCode || '')}"></details>`;
+  const giftCode = () => { const el = document.getElementById('gift-code'); const v = (el ? el.value : S.giftCode || '').trim().toUpperCase(); return v || undefined; };
+  document.addEventListener('input', e => { if (e.target.id === 'gift-code') S.giftCode = e.target.value; });
   const LATER = () => S.plan ? S.plan.price_cents : 14900;
   const CUTOFF = () => S.plan && S.plan.founding_cutoff ? fmtDay(S.plan.founding_cutoff).replace(/^\w+, /, '') + ', ' + S.plan.founding_cutoff.slice(0, 4) : 'Feb 28, 2027';
   const homeSpa = () => (S.user && spaById(S.user.home_spa_id) && spaById(S.user.home_spa_id).status === 'open' ? spaById(S.user.home_spa_id) : S.spas.find(s => s.status === 'open')) || null;
@@ -268,7 +273,7 @@ main { flex: 1; padding: 20px 20px calc(env(safe-area-inset-bottom, 0px) + 96px)
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><span class="eyebrow">${o.today ? 'Today' : esc(fmtDay(o.date))} · ${fmtT(o.mins)}</span><h2 class="h2" style="margin-top:6px">RKVR ${esc(sp ? sp.name : '')}</h2></div>${status}</div>
       <div>${rows}</div>
       <div class="kv"><span class="muted">${b.paid_at ? 'Paid' : due ? 'Due at your visit' : 'Covered by your membership'}</span><b>${b.paid_at ? '<span style="color:var(--ice)">Paid ✓</span>' : money(due)}</b></div>
-      ${!b.paid_at && due && b.repeat === 'once' && !(v && v.status === 'done') ? `<button class="btn big" data-a="payBooking" data-id="${b.id}">Pay ${money(due)} now</button>` : ''}
+      ${!b.paid_at && due && b.repeat === 'once' && !(v && v.status === 'done') ? `<button class="btn big" data-a="payBooking" data-id="${b.id}">Pay ${money(due)} now</button>${giftBox()}` : ''}
       ${big && o.today && !v ? `<button class="btn pri big" data-a="checkIn" data-id="${b.id}">I’m here. Check me in</button>` : ''}
       ${big && v && v.status === 'checked_in' ? `<div class="note">You’re checked in. First up: <b>${esc(its[0] ? its[0].name : '')}</b>${its[0] && ROOM[its[0].category] ? ' in the ' + ROOM[its[0].category] : ''}. A team member will meet you there.</div>` : ''}
       ${!v && !b.paid_at ? `<button class="link" data-a="cancel" data-id="${b.id}">${b.repeat !== 'once' ? 'Cancel this repeating visit' : 'Cancel visit'}</button>` : ''}
@@ -379,7 +384,7 @@ main { flex: 1; padding: 20px 20px calc(env(safe-area-inset-bottom, 0px) + 96px)
       <p><span class="disp" style="font-size:56px">${money(MONTHLY())}</span><span class="muted" style="font-size:20px"> /mo</span></p>
       <p class="muted" style="font-size:17px">Recovery services as often as you like. ${money(LATER())}/mo after the founding period. ${preOpen() ? 'Nothing charged until opening day, ' + billsLabel() + '. ' : ''}Cancel with 30 days’ notice.</p>
       <div class="card">${inc.map(s => `<div class="kv"><span>${esc(s.name)}</span><span><s class="muted small">${money(s.price_cents)}</s> <b style="color:var(--ice)">Unlimited</b></span></div>`).join('')}${extra.length ? `<p class="muted small">${esc(extra.join(', '))}: paid per visit.</p>` : ''}</div>
-      <button class="btn pri big" data-a="join">Join for ${money(MONTHLY())}/mo</button>
+      <button class="btn pri big" data-a="join">Join for ${money(MONTHLY())}/mo</button>${giftBox()}
       <p class="muted small">Secure checkout by Stripe. Your founding rate is locked in for as long as you stay.</p>
       <button class="btn big" data-tab="book">Book a visit à la carte</button>`;
   }
@@ -479,12 +484,12 @@ main { flex: 1; padding: 20px 20px calc(env(safe-area-inset-bottom, 0px) + 96px)
     },
     join: async (id, el) => {
       el.disabled = true; el.textContent = 'Opening secure checkout…';
-      try { const r = await C.callFn('membership-checkout', { return_url: location.origin + location.pathname }); location.href = r.url; }
+      try { const r = await C.callFn('membership-checkout', { gift_code: giftCode(), return_url: location.origin + location.pathname }); location.href = r.url; }
       catch (e) { el.disabled = false; el.textContent = 'Join for ' + money(MONTHLY()) + '/mo'; toast(e.message); if (e.code === 'already_member') { await loadMine(); render(); } }
     },
     payBooking: async (id, el) => {
       el.disabled = true; el.textContent = 'Opening secure checkout…';
-      try { const r = await C.callFn('visit-checkout', { booking_id: id, return_url: location.origin + location.pathname }); location.href = r.url; }
+      try { const r = await C.callFn('visit-checkout', { booking_id: id, gift_code: giftCode(), return_url: location.origin + location.pathname }); if (r.paid) { S.giftCode = ''; toast('Paid with your gift ✓'); await loadMine(); render(); return; } location.href = r.url; }
       catch (e) { el.disabled = false; el.textContent = 'Pay now'; toast(e.message); if (e.code === 'paid') { await loadMine(); render(); } }
     },
     portal: async (id, el) => {

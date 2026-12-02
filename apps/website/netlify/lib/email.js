@@ -62,18 +62,21 @@ function bodyText(body, ctx) {
   return fill(String(body || ''), ctx).replace(/\*\*(.+?)\*\*/g, '$1').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '$1 ($2)');
 }
 
-const footer = ctx => `You’re getting this because you asked about RKVR ${esc(ctx.location)}.<br>
+const footer = (ctx, why) => why
+  ? `${esc(why)}<br>RKVR ${esc(ctx.location)} · ${esc(ctx.address)}`      // transactional (gifts, receipts): no unsubscribe
+  : `You’re getting this because you asked about RKVR ${esc(ctx.location)}.<br>
   <a href="${esc(ctx.unsubscribe_link)}" style="color:#6B747C;text-decoration:underline">Unsubscribe</a> · RKVR ${esc(ctx.location)} · ${esc(ctx.address)}`;
 
 // Render a template row (or unsaved fields) for one lead
 function render(t, lead, spa, opts) {
   const ctx = context(lead, spa, opts);
+  const why = (opts && opts.why) || '';
   const subject = fill(t.subject, ctx);
   const pre = fill(t.preheader || '', ctx);
   if (t.mode === 'html') {
     let html = fill(t.html || '', ctx);
     if (!/unsubscribe/i.test(html)) {   // the law needs an unsubscribe link and an address; add ours if missing
-      const f = `<div style="padding:24px 16px;text-align:center;font:12px/1.6 Arial,sans-serif;color:#6B747C">${footer(ctx)}</div>`;
+      const f = `<div style="padding:24px 16px;text-align:center;font:12px/1.6 Arial,sans-serif;color:#6B747C">${footer(ctx, why)}</div>`;
       html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, f + '</body>') : html + f;
     }
     const text = html.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|h\d|li|tr)>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
@@ -93,10 +96,10 @@ ${t.button_label ? `<table role="presentation" cellpadding="0" cellspacing="0" s
 </td></tr>
 <tr><td style="padding:0 32px 28px;font:15px/1.6 Arial,Helvetica,sans-serif;color:#22282E">See you soon,<br>The RKVR ${esc(ctx.location)} team</td></tr>
 </table>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px"><tr><td style="padding:18px 16px;text-align:center;font:12px/1.6 Arial,Helvetica,sans-serif;color:#6B747C">${footer(ctx)}</td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px"><tr><td style="padding:18px 16px;text-align:center;font:12px/1.6 Arial,Helvetica,sans-serif;color:#6B747C">${footer(ctx, why)}</td></tr></table>
 </td></tr></table></body></html>`;
   const text = [fill(t.headline || '', ctx), bodyText(t.body, ctx), t.button_label ? fill(t.button_label, ctx) + ': ' + btnUrl : '', 'See you soon,\nThe RKVR ' + ctx.location + ' team',
-    '—\nYou’re getting this because you asked about RKVR ' + ctx.location + '.\nUnsubscribe: ' + ctx.unsubscribe_link + '\nRKVR ' + ctx.location + ' · ' + ctx.address].filter(Boolean).join('\n\n');
+    '—\n' + (why || 'You’re getting this because you asked about RKVR ' + ctx.location + '.\nUnsubscribe: ' + ctx.unsubscribe_link) + '\nRKVR ' + ctx.location + ' · ' + ctx.address].filter(Boolean).join('\n\n');
   return { subject, html, text, ctx };
 }
 
