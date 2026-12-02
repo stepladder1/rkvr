@@ -384,6 +384,47 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
 .gate-msg { font-size: 13px; padding: 10px 12px; border-radius: 8px; background: var(--ice-bg); color: var(--fg); }
 .gate-msg.bad { background: var(--bad-bg); color: var(--bad); }
 .foot { margin-top: 28px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+/* Visits analytics (Overview). Colors validated for color-blind separation in light and dark. */
+:root { --v1: #F2542D; --v2: #4AA3E6; --v3: #BF9029; --vseq: #4AA3E6; }
+:root[data-theme="light"] { --v1: #E04A23; --v2: #2F8FCB; --v3: #C08A1A; --vseq: #2F8FCB; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --v1: #E04A23; --v2: #2F8FCB; --v3: #C08A1A; --vseq: #2F8FCB; } }
+.vgrid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) { .vgrid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.vstat { background: var(--panel-2); border-radius: 10px; padding: 12px 14px; display: grid; gap: 2px; }
+.vstat b { font: 800 26px/1.1 var(--font-display); letter-spacing: .01em; }
+.vh { font-size: 13px; font-weight: 700; margin: 0 0 8px; }
+.vchart { width: 100%; height: auto; display: block; overflow: visible; }
+.vchart .vgrid { stroke: var(--line); stroke-width: 1; }
+.vchart .vaxis { fill: var(--muted); font-size: 11px; }
+.vchart .vval { fill: var(--fg); font-size: 12px; font-weight: 700; }
+.vchart .v1, .vlegend .v1 { fill: var(--v1); background: var(--v1); }
+.vchart .v2, .vlegend .v2 { fill: var(--v2); background: var(--v2); }
+.vchart .v3, .vlegend .v3 { fill: var(--v3); background: var(--v3); }
+.vbar:hover path { opacity: .85; }
+.vlegend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; margin-top: 8px; }
+.vlegend span { display: inline-flex; align-items: center; gap: 6px; }
+.vlegend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.vtable { margin-top: 8px; font-size: 12.5px; } .vtable summary { cursor: pointer; color: var(--muted); }
+.vsvc { display: grid; gap: 10px; }
+.vsvc-row { display: grid; grid-template-columns: 118px 1fr 52px 38px; gap: 10px; align-items: center; font-size: 13px; }
+.vtrack { height: 12px; background: var(--panel-2); border-radius: 6px; overflow: hidden; }
+.vfill { display: block; height: 100%; background: var(--vseq); border-radius: 0 4px 4px 0; }
+.vsplit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.vsplit > div { background: var(--panel-2); border-radius: 10px; padding: 10px 12px; display: grid; }
+.vsplit b { font: 800 22px/1.1 var(--font-display); }
+.vheat-wrap { overflow-x: auto; }
+.vheat { border-collapse: separate; border-spacing: 3px; width: 100%; min-width: 620px; font-size: 11.5px; table-layout: fixed; }
+.vheat th { color: var(--muted); font-weight: 600; text-align: center; padding: 2px 4px; }
+.vheat th[scope="row"] { text-align: left; width: 44px; }
+.vheat thead th:first-child { width: 44px; }
+.vheat td { height: 30px; padding: 0; line-height: 1; border-radius: 5px; text-align: center; color: var(--fg); font-variant-numeric: tabular-nums; cursor: default; }
+.vheat td.hot { color: #fff; font-weight: 700; }
+.vheat td:hover { outline: 2px solid var(--fg); outline-offset: -1px; }
+.vheat-key { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.vramp { width: 120px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, color-mix(in oklab, var(--vseq) 8%, var(--panel-2)), var(--vseq)); }
+.vtip { position: fixed; z-index: 60; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 12px; font-weight: 600; padding: 6px 9px; border-radius: 6px; max-width: 320px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+@media (max-width: 700px) { .vsvc-row { grid-template-columns: 96px 1fr 44px 34px; } }
 </style>
 
 <header class="top">
@@ -755,7 +796,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
       const [spas, mems, visits, clients, invoices, reqs, msgs, waits, bookings, svcs] = await Promise.all([
         C.rest('spas?select=id,slug,name,market,phenix_suites,suite_count,status,bookings_paused,rent_cycle,created_at,operator:operator_id(full_name,email)&order=name'),
         C.rest('memberships?select=id,client_id,status,rate_cents,is_founding,home_spa_id,started_at,canceled_at,created_at'),
-        C.rest('visits?select=id,spa_id,day,status,pay,amount_cents,paid_at,client_id,guest_name,service_ids,booking_id,checked_in_at&day=gte.' + since + '&order=checked_in_at.desc&limit=20000'),
+        C.rest('visits?select=id,spa_id,day,status,pay,amount_cents,paid_at,client_id,guest_name,service_ids,booking_id,checked_in_at,done_at,source&day=gte.' + since + '&order=checked_in_at.desc&limit=20000'),
         C.rest('profiles?select=id,full_name,email,home_spa_id,created_at&role=eq.client&limit=20000'),
         C.rest('invoices?select=id,spa_id,number,cycle,due_date,total_cents,status,paid_method,paid_at,period_start&order=period_start.desc'),
         C.rest('service_requests?select=*&order=created_at.desc&limit=300'),
@@ -877,6 +918,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
       });
       LIVE.clients = clients.length; LIVE.waitlist = waits.length;
       LIVE.monthLabel = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      LIVE.raw = { visits, mems, svcById, itemsOf, isMem };   // for the Visits analytics on the Overview
       LIVE.on = true; LIVE.at = new Date(); LIVE.err = null;
       if (!SUITES.find(x => String(x.loc) === state.loc)) state.loc = 'all';
       renderLocSelect();
@@ -990,6 +1032,155 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
     return `<div class="chart-sum"><div><span class="label">This week</span><b>${last < 2 ? '$' + Math.round(last * 1000) : '$' + last.toFixed(1) + 'k'}</b></div><div><span class="label">Vs last week</span><b class="${ch >= 0 ? 'up' : ''}">${ch >= 0 ? '+' : '−'}${Math.abs(ch).toFixed(1)}%</b></div><div><span class="label">8-week average</span><b>${avg < 2 ? '$' + Math.round(avg * 1000) : '$' + avg.toFixed(1) + 'k'}</b></div></div>`;
   }
 
+
+  /* ---------------- Overview: visit analytics (sample or live) ---------------- */
+  const VTYPES = [{ k: 'member', name: 'Members', cls: 'v1' }, { k: 'booked', name: 'Booked, pay per visit', cls: 'v2' }, { k: 'walkin', name: 'Walk-ins', cls: 'v3' }];
+  const VCATS = { cryo: 'Cryotherapy', red: 'Red light', comp: 'Compression', chair: 'Massage chairs', iv: 'IV therapy', wl: 'Weight loss', tw: 'TeleWellness' };
+  const HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];        // 7 AM to 6 PM
+  const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const hr12 = h => (h % 12 || 12) + (h < 12 ? ' AM' : ' PM');
+  function seeded(n) { let t = n >>> 0; return () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; }; }
+
+  function visitStats() {
+    const S = suites();
+    const out = { weeks: [], month: { total: 0, member: 0, booked: 0, walkin: 0 }, svc: {}, heat: DOW.map(() => HOURS.map(() => 0)), stats: {}, empty: false };
+    if (!isLive()) {
+      // Sample: shaped like a busy network, scaled to the locations in view
+      const rnd = seeded(S.reduce((a, s) => a + s.book * 7 + s.no.length, 11));
+      const perWeek = S.reduce((a, s) => a + s.book, 0) * 1.12, memShare = CR() ? 0.58 : 0, walkShare = 0.17;
+      const grow = [0.86, 0.9, 0.89, 0.94, 0.96, 0.95, 1.0, 1.04];
+      WEEKS.forEach((w, i) => { const t = Math.round(perWeek * grow[i] * (0.97 + rnd() * 0.06)); const mem = Math.round(t * memShare), walk = Math.round(t * walkShare);
+        out.weeks.push({ label: w, member: mem, walkin: walk, booked: t - mem - walk }); });
+      const month = Math.round(perWeek * 4.3);
+      out.month = { total: month, member: Math.round(month * memShare), walkin: Math.round(month * walkShare) }; out.month.booked = month - out.month.member - out.month.walkin;
+      const mix = { cryo: 0.34, red: 0.28, comp: 0.22, chair: 0.16 }, svcs = Math.round(month * 1.9);
+      Object.keys(mix).forEach(c => { const n = Math.round(svcs * mix[c] * (0.95 + rnd() * 0.1)); out.svc[c] = { n, member: Math.round(n * (memShare ? 0.64 : 0)) }; });
+      const dayW = [1, 0.95, 1, 0.97, 0.9, 1.25, 0.8], hourW = d => d >= 5 ? [0.35, 0.8, 1.25, 1.35, 1.2, 1.0, 0.85, 0.7, 0.6, 0.5, 0.3] : [1.15, 0.95, 0.55, 0.5, 0.65, 1.05, 0.8, 0.6, 0.7, 1.15, 1.3];
+      const perSlot = month / 4.3 / (dayW.reduce((a, x) => a + x, 0) * 10.5);
+      out.heat = DOW.map((_, d) => HOURS.map((_, h) => +(perSlot * dayW[d] * hourW(d)[h] * (0.9 + rnd() * 0.2)).toFixed(1)));
+      out.stats = { avgSvc: 1.9, avgMins: 38, noShow: 4.2, newPct: 18, repeat: 63, perMember: CR() ? 4.7 : null, app: 41, kiosk: 46, desk: 13, firstToMember: CR() ? 22 : null };
+      return out;
+    }
+    // Live: from the visits loaded for HQ
+    const R = LIVE.raw || { visits: [] };
+    const tz = 'America/Los_Angeles';
+    const ids = new Set(S.map(s => s.id));
+    const V = R.visits.filter(v => ids.has(v.spa_id));
+    const now = new Date(), monthStart = now.toLocaleDateString('en-CA', { timeZone: tz }).slice(0, 8) + '01';
+    const type = v => v.pay === 'member' || v.pay === 'join' ? 'member' : v.booking_id ? 'booked' : 'walkin';
+    // 8 weeks, Monday to Sunday, ending this week
+    const mon = new Date(now); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+    for (let i = 7; i >= 0; i--) {
+      const a = new Date(mon); a.setDate(a.getDate() - i * 7); const b = new Date(a); b.setDate(b.getDate() + 7);
+      const wv = V.filter(v => { const t = Date.parse(v.checked_in_at); return t >= a && t < b && v.status !== 'no_show'; });
+      const row = { label: a.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), member: 0, booked: 0, walkin: 0 };
+      wv.forEach(v => { row[type(v)]++; }); out.weeks.push(row);
+    }
+    const M = V.filter(v => v.day >= monthStart), shown = M.filter(v => v.status !== 'no_show');
+    shown.forEach(v => { out.month[type(v)]++; out.month.total++;
+      (R.itemsOf ? R.itemsOf(v) : []).forEach(x => { const c = x.category; out.svc[c] = out.svc[c] || { n: 0, member: 0 }; out.svc[c].n++; if (type(v) === 'member' && x.member_included) out.svc[c].member++; });
+      const t = new Date(v.checked_in_at), parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: 'numeric', hourCycle: 'h23' }).formatToParts(t);
+      const d = DOW.indexOf(parts.find(p => p.type === 'weekday').value), h = HOURS.indexOf(Number(parts.find(p => p.type === 'hour').value));
+      if (d >= 0 && h >= 0) out.heat[d][h]++;
+    });
+    out.empty = !V.length;
+    const svcN = Object.values(out.svc).reduce((a, x) => a + x.n, 0);
+    const lens = shown.filter(v => v.done_at).map(v => (Date.parse(v.done_at) - Date.parse(v.checked_in_at)) / 60000).filter(m => m > 0 && m < 300);
+    const booked = M.filter(v => v.booking_id);
+    const firstDay = {}; V.forEach(v => { if (v.client_id && (!firstDay[v.client_id] || v.day < firstDay[v.client_id])) firstDay[v.client_id] = v.day; });
+    const people = {}; shown.forEach(v => { const k = v.client_id || ('g:' + v.id); people[k] = (people[k] || 0) + 1; });
+    const ppl = Object.keys(people), fresh = ppl.filter(k => k.startsWith('g:') || firstDay[k] >= monthStart);
+    const members = (R.mems || []).filter(m => /active|past_due/.test(m.status) && (!m.home_spa_id || ids.has(m.home_spa_id))).length;
+    const src = k => shown.length ? Math.round(shown.filter(v => (v.source || 'desk') === k).length / shown.length * 100) : 0;
+    const converted = fresh.filter(k => !k.startsWith('g:') && R.isMem && R.isMem(k)).length;
+    out.stats = { avgSvc: shown.length ? +(svcN / shown.length).toFixed(1) : null, avgMins: lens.length ? Math.round(lens.reduce((a, x) => a + x, 0) / lens.length) : null,
+      noShow: booked.length ? +(booked.filter(v => v.status === 'no_show').length / booked.length * 100).toFixed(1) : null,
+      newPct: ppl.length ? Math.round(fresh.length / ppl.length * 100) : null, repeat: ppl.length ? Math.round(ppl.filter(k => people[k] > 1).length / ppl.length * 100) : null,
+      perMember: CR() && members ? +(out.month.member / members).toFixed(1) : null, app: src('app'), kiosk: src('kiosk'), desk: src('desk'),
+      firstToMember: CR() && fresh.length ? Math.round(converted / fresh.length * 100) : null };
+    return out;
+  }
+
+  // Stacked weekly columns: members / booked / walk-ins
+  function visitsChart(weeks) {
+    const W = 640, H = 230, L = 40, Rr = 8, T = 18, B = 26, gap = 2;
+    const tot = weeks.map(w => w.member + w.booked + w.walkin), rawMax = Math.max(1, ...tot);
+    const mag = Math.pow(10, Math.floor(Math.log10(rawMax))), step = rawMax / mag > 5 ? mag * 2 : rawMax / mag > 2 ? mag : mag / 2, max = Math.ceil(rawMax / step) * step;
+    const y = v => T + (H - T - B) * (1 - v / max), bw = (W - L - Rr) / weeks.length;
+    let g = '';
+    for (let v = 0; v <= max; v += step) g += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" class="vgrid"/><text x="${L - 6}" y="${y(v) + 4}" class="vaxis" text-anchor="end">${num(v)}</text>`;
+    const bars = weeks.map((w, i) => {
+      const x = L + i * bw + bw * 0.18, wd = bw * 0.64; let acc = 0, segs = '';
+      const parts = VTYPES.filter(t => w[t.k] > 0);
+      parts.forEach((t, j) => { const v = w[t.k], top = j === parts.length - 1, y0 = y(acc), y1 = y(acc + v), h = Math.max(0, y0 - y1 - (top ? 0 : gap));
+        const r = top ? Math.min(4, h) : 0;
+        segs += `<path class="${t.cls}" d="M${x},${y0}V${y1 + r}${r ? `Q${x},${y1} ${x + r},${y1}H${x + wd - r}Q${x + wd},${y1} ${x + wd},${y1 + r}` : `H${x + wd}`}V${y0}Z" transform="translate(0,${top ? 0 : -0})"/>`; acc += v; });
+      const tip = `${w.label}: ${num(tot[i])} visits · ${VTYPES.map(t => t.name + ' ' + num(w[t.k])).join(' · ')}`;
+      return `<g class="vbar" data-tip="${esc(tip)}">${segs}<rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" fill="transparent"/><text x="${x + wd / 2}" y="${H - 8}" class="vaxis" text-anchor="middle">${esc(w.label)}</text></g>`;
+    }).join('');
+    const last = weeks.length - 1, lx = L + last * bw + bw * 0.5;
+    return `<svg viewBox="0 0 ${W} ${H}" class="vchart" role="img" aria-label="Visits per week by type, last ${weeks.length} weeks">${g}${bars}<text x="${lx}" y="${y(tot[last]) - 6}" class="vval" text-anchor="middle">${num(tot[last])}</text></svg>`;
+  }
+
+  function renderVisits() {
+    const v = visitStats(), m = v.month, st = v.stats;
+    const pctOf = k => m.total ? Math.round(m[k] / m.total * 100) : 0;
+    const svcRows = Object.keys(v.svc).map(c => ({ c, ...v.svc[c] })).sort((a, b) => b.n - a.n);
+    const svcMax = Math.max(1, ...svcRows.map(r => r.n)), svcTot = svcRows.reduce((a, r) => a + r.n, 0);
+    const heatMax = Math.max(0.01, ...v.heat.flat());
+    let peak = { d: 0, h: 0, v: -1 }; v.heat.forEach((row, d) => row.forEach((x, h) => { if (x > peak.v) peak = { d, h, v: x }; }));
+    const dayTot = v.heat.map(r => r.reduce((a, x) => a + x, 0)), busyDay = dayTot.indexOf(Math.max(...dayTot));
+    const hourTot = HOURS.map((_, h) => v.heat.reduce((a, r) => a + r[h], 0)), quiet = hourTot.indexOf(Math.min(...hourTot));
+    const cell = x => { const t = x / heatMax; return `color-mix(in oklab, var(--vseq) ${Math.round(8 + t * 92)}%, var(--panel-2))`; };
+    const fmtv = x => isLive() ? num(Math.round(x)) : x.toFixed(1);
+    const stat = (label, value, sub) => `<div class="vstat"><span class="label">${label}</span><b>${value == null ? '—' : value}</b><span class="cell-sub">${sub}</span></div>`;
+    const legend = `<div class="vlegend">${VTYPES.filter(t => CR() || t.k !== 'member').map(t => `<span><i class="${t.cls}"></i>${t.name} <b>${num(m[t.k])}</b> <span class="cell-sub">${pctOf(t.k)}%</span></span>`).join('')}</div>`;
+    const emptyNote = v.empty ? `<div class="banner banner-ice" style="margin-bottom:12px"><span>No visits yet${state.loc === 'all' ? '' : ' at this location'}. These charts fill in from the first check-in (booking opens February 1, 2027).</span></div>` : '';
+    return `<section class="panel" style="margin-top:16px"><div class="panel-head"><h2>Visits</h2><span class="note">${isLive() ? 'Check-ins this month and the last 8 weeks' : 'Sample data · this month and the last 8 weeks'}</span></div>
+      ${emptyNote}
+      <div class="vgrid4" style="${CR() ? '' : 'grid-template-columns:repeat(3,minmax(0,1fr))'}">
+        ${stat('Visits this month', num(m.total), CR() ? `${pctOf('member')}% members · ${pctOf('walkin')}% walk-ins` : `${pctOf('walkin')}% walk-ins`)}
+        ${stat('Services per visit', st.avgSvc, 'Average, up to 3 allowed')}
+        ${stat('New visitors', st.newPct == null ? null : st.newPct + '%', 'First visit this month')}
+        ${stat('Came back', st.repeat == null ? null : st.repeat + '%', 'Visited 2+ times this month')}
+        ${CR() ? stat('Visits per member', st.perMember, 'This month, on average') : ''}
+        ${stat('Visit length', st.avgMins == null ? null : st.avgMins + ' min', 'Check-in to done')}
+        ${stat('No-shows', st.noShow == null ? null : st.noShow + '%', 'Of booked visits')}
+        ${CR() ? stat('First visit → member', st.firstToMember == null ? null : st.firstToMember + '%', 'New visitors who joined') : ''}
+      </div>
+      <div class="grid cols-2" style="margin-top:16px;gap:16px">
+        <div><h3 class="vh">Visits per week, by type</h3>${visitsChart(v.weeks)}${legend}
+          <details class="vtable"><summary>Show as a table</summary><table><thead><tr><th>Week of</th>${VTYPES.map(t => `<th class="num">${t.name}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>${v.weeks.map(w => `<tr><td>${esc(w.label)}</td>${VTYPES.map(t => `<td class="num">${num(w[t.k])}</td>`).join('')}<td class="num">${num(w.member + w.booked + w.walkin)}</td></tr>`).join('')}</tbody></table></details></div>
+        <div><h3 class="vh">Services used this month</h3>
+          ${svcRows.length ? `<div class="vsvc">${svcRows.map(r => `<div class="vsvc-row" data-tip="${esc((VCATS[r.c] || r.c) + ': ' + num(r.n) + ' sessions · ' + Math.round(r.n / svcTot * 100) + '% of all' + (CR() ? ' · ' + num(r.member) + ' with membership' : ''))}">
+            <span>${esc(VCATS[r.c] || r.c)}</span><span class="vtrack"><span class="vfill" style="width:${(r.n / svcMax * 100).toFixed(1)}%"></span></span><b class="num">${num(r.n)}</b><span class="cell-sub num">${Math.round(r.n / svcTot * 100)}%</span></div>`).join('')}</div>
+            <p class="cell-sub" style="margin-top:10px">${num(svcTot)} sessions${CR() ? ' · ' + Math.round(svcRows.reduce((a, r) => a + r.member, 0) / Math.max(1, svcTot) * 100) + '% used with a membership' : ''}</p>` : '<div class="empty">No sessions yet this month.</div>'}
+          <h3 class="vh" style="margin-top:18px">How people check in</h3>
+          <div class="vsplit">${[['RKVR app', st.app], ['iPad at the spa', st.kiosk], ['Front desk', st.desk]].map(([n, p]) => `<div><b>${p == null ? '—' : p + '%'}</b><span class="cell-sub">${n}</span></div>`).join('')}</div>
+        </div>
+      </div>
+      <h3 class="vh" style="margin-top:22px">Busiest times <span class="cell-sub" style="font-weight:400">· average check-ins per hour, ${isLive() ? 'this month' : 'a typical week'}</span></h3>
+      <div class="vheat-wrap"><table class="vheat" role="grid" aria-label="Check-ins by day and hour">
+        <thead><tr><th></th>${HOURS.map(h => `<th scope="col">${hr12(h).replace(' ', '')}</th>`).join('')}</tr></thead>
+        <tbody>${v.heat.map((row, d) => `<tr><th scope="row">${DOW[d]}</th>${row.map((x, h) => `<td style="background:${cell(x)}" data-tip="${DOW[d]} ${hr12(HOURS[h])}–${hr12(HOURS[h] + 1)}: ${fmtv(x)} check-ins" class="${x / heatMax > 0.72 ? 'hot' : ''}">${x / heatMax > 0.72 ? fmtv(x) : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="vheat-key"><span class="cell-sub">Fewer</span><span class="vramp"></span><span class="cell-sub">More</span><span style="flex:1"></span>
+        ${peak.v > 0 ? `<span class="cell-sub">Busiest: <b style="color:var(--fg)">${DOW[peak.d]} ${hr12(HOURS[peak.h])}</b> · busiest day <b style="color:var(--fg)">${DOW[busyDay]}</b> · quietest hour <b style="color:var(--fg)">${hr12(HOURS[quiet])}</b></span>` : ''}</div>
+    </section>`;
+  }
+
+  // One tooltip for every chart mark with data-tip
+  (() => {
+    const tip = document.createElement('div'); tip.className = 'vtip'; tip.hidden = true; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip);
+    document.addEventListener('pointermove', e => {
+      const t = e.target.closest && e.target.closest('[data-tip]');
+      if (!t || !t.closest('#main')) { tip.hidden = true; return; }
+      tip.textContent = t.getAttribute('data-tip'); tip.hidden = false;
+      const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8), y = e.clientY + 16 + tip.offsetHeight > window.innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 16;
+      tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    });
+    document.addEventListener('pointerleave', () => { tip.hidden = true; });
+  })();
+
   function renderOverview() {
     const m = metrics();
     const alerts = [];
@@ -1020,6 +1211,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
           ${alerts.length > 5 ? `<button class="linkish" style="margin-top:10px;align-self:flex-start" data-alerts-all="1">${state.alertsAll ? 'Show fewer' : 'Show all ' + alerts.length}</button>` : ''}
         </section>
       </div>
+      ${renderVisits()}
       <div class="grid cols-2" style="margin-top:16px">
         <section class="panel"><div class="panel-head"><h2>Locations at a glance</h2><button class="btn" data-goto="suites">All locations</button></div>${suitesTable(true)}</section>
         <section class="panel"><div class="panel-head"><h2>Live activity</h2><span class="note">Pros and clients</span></div>
