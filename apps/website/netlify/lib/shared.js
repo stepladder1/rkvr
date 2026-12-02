@@ -146,3 +146,14 @@ function allowedReturn(url) {
 }
 
 module.exports = { reply, stripe, db, caller, verifyStripe, need, allowedReturn, ORIGINS, RKVR_ACCOUNT, isStaffFor, findOrCreateClient, customerFor, withParam, withSession };
+
+// Which landing page and ad campaign a join or gift came from: { page: slug, utm_campaign } → ids
+async function attribution(body) {
+  const out = { landing_page_id: null, campaign_id: null };
+  const page = String((body && body.page) || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 41);
+  const camp = String((body && body.utm_campaign) || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 61);
+  if (camp) { const c = await db('ad_campaigns?select=id,landing_page_id&slug=eq.' + camp).catch(() => null); if (c && c[0]) { out.campaign_id = c[0].id; out.landing_page_id = c[0].landing_page_id; } }
+  if (page) { const p = await db('landing_pages?select=id&slug=eq.' + page).catch(() => null); if (p && p[0]) out.landing_page_id = p[0].id; }
+  return out;
+}
+module.exports.attribution = attribution;

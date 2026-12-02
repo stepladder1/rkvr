@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script>(function(){var m=location.pathname.match(/^\/offer\/([a-z0-9-]+)\/?$/);if(m&&m[1]!=='mission-valley'&&m[1]!=='index.html')document.documentElement.className+=' lp-loading';})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>RKVR Mission Valley · Your first session is free</title>
@@ -30,6 +31,7 @@ a { color: inherit; }
 button, input, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [hidden] { display: none !important; }
+html.lp-loading .hero .wrap > div:first-child { visibility: hidden; }
 img { display: block; max-width: 100%; }
 .wrap { max-width: 1160px; margin: 0 auto; padding: 0 max(18px, env(safe-area-inset-left, 0px)); }
 .display { font-family: var(--display); font-weight: 800; text-transform: uppercase; line-height: .9; letter-spacing: .005em; }
@@ -174,7 +176,8 @@ textarea.input { resize: vertical; min-height: 60px; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .room figure img { transition: none; } }
 </style>
 <!-- Ad tracking (Meta / TikTok / Google): the marketing firm's pixels go in tracking.js -->
-<script src="tracking.js"></script>
+<script src="/offer/tracking.js"></script>
+<script src="/config.js"></script>
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -184,16 +187,16 @@ textarea.input { resize: vertical; min-height: 60px; font-size: 15px; }
 
 <main id="top">
 <section class="hero">
-  <picture>
+  <picture id="lp-hero">
     <source media="(max-width: 760px)" srcset="https://rkvr-full-scroll.netlify.app/frames/cryo/mobile/f_0001.webp">
     <img src="https://rkvr-full-scroll.netlify.app/frames/cryo/poster.webp" alt="" fetchpriority="high">
   </picture>
   <div class="wrap">
     <div>
-      <p class="eyebrow">Opening soon · Mission Valley, San Diego</p>
-      <h1 class="display">Unlimited <span>recovery.</span></h1>
-      <p class="lede">Cryotherapy, red light, compression and massage chairs under one roof. <b>Your first session is free.</b> Then $99 a month for unlimited founding membership.</p>
-      <div class="chips"><span class="chip">$99/mo founding rate</span><span class="chip">Nothing charged until Feb 1</span><span class="chip">First session free</span><span class="chip">Gift it for the holidays</span></div>
+      <p class="eyebrow" id="lp-eyebrow">Opening soon · Mission Valley, San Diego</p>
+      <h1 class="display" id="lp-h1">Unlimited <span>recovery.</span></h1>
+      <p class="lede" id="lp-intro">Cryotherapy, red light, compression and massage chairs under one roof. <b>Your first session is free.</b> Then $99 a month for unlimited founding membership.</p>
+      <div class="chips" id="lp-chips"><span class="chip">$99/mo founding rate</span><span class="chip">Nothing charged until Feb 1</span><span class="chip">First session free</span><span class="chip">Gift it for the holidays</span></div>
     </div>
 
     <div class="card" id="claim">
@@ -445,9 +448,51 @@ textarea.input { resize: vertical; min-height: 60px; font-size: 15px; }
     if (i < 0 || !['ArrowRight', 'ArrowLeft'].includes(e.key)) return;
     const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; n.focus(); n.click();
   });
-  const fromHash = () => { const h = location.hash.replace('#', ''); if (HASH[h]) { setTab(HASH[h], true); return true; } return false; };
+  const fromHash = () => { const h = location.hash.replace('#', ''); if (HASH[h] && (!PAGE.tabs || PAGE.tabs.includes(HASH[h]))) { setTab(HASH[h], true); return true; } return false; };
   window.addEventListener('hashchange', fromHash);
+
+  // ---- This page's content, as set in HQ → Marketing → Landing pages ----
+  const SLUG = (location.pathname.match(/^\/offer\/([a-z0-9-]+)\/?$/) || [])[1] || 'mission-valley';
+  const PAGE = { slug: SLUG === 'index' ? 'mission-valley' : SLUG, tabs: null };
+  const HERO = { cryo: ['cryo/mobile/f_0001', 'cryo/poster'], red: ['journey/mobile/f_0145', 'journey/desktop/f_0145'], comp: ['journey/mobile/f_0233', 'journey/desktop/f_0233'], chair: ['journey/mobile/f_0378', 'journey/desktop/f_0378'] };
+  const escH = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function applyPage(c) {
+    if (c.seo_title) document.title = c.seo_title;
+    if (c.eyebrow != null) $('#lp-eyebrow').textContent = c.eyebrow;
+    if (c.headline) $('#lp-h1').innerHTML = escH(c.headline) + (c.headline_accent ? ' <span>' + escH(c.headline_accent) + '</span>' : '');
+    if (c.intro != null) $('#lp-intro').innerHTML = escH(c.intro).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    if (Array.isArray(c.chips)) { $('#lp-chips').innerHTML = c.chips.map(x => '<span class="chip">' + escH(x) + '</span>').join(''); $('#lp-chips').hidden = !c.chips.length; }
+    const h = HERO[c.hero] || HERO.cryo, base = 'https://rkvr-full-scroll.netlify.app/frames/';
+    $('#lp-hero source').srcset = base + h[0] + '.webp'; $('#lp-hero img').src = base + h[1] + '.webp';
+    const tabs = (c.tabs && c.tabs.length ? c.tabs : ['join', 'month', 'session', 'keep']).filter(t => TABS[t]);
+    PAGE.tabs = tabs;
+    const bar = document.querySelector('.tabs');
+    tabs.forEach(t => bar.appendChild(bar.querySelector('[data-tab="' + t + '"]')));   // their order
+    bar.querySelectorAll('[data-tab]').forEach(b => { b.hidden = !tabs.includes(b.dataset.tab); });
+    bar.style.gridTemplateColumns = 'repeat(' + tabs.length + ', minmax(0, 1fr))';
+    bar.hidden = tabs.length < 2;
+    // Buttons further down the page only for choices this page offers
+    document.querySelectorAll('a[href="#join"], a[href="#gift-month"], a[href="#gift-session"], a[href="#keep"]').forEach(a => { const t = HASH[a.getAttribute('href').slice(1)]; if (t && !tabs.includes(t) && !a.closest('.tabs')) a.hidden = true; });
+    if (!(q.get('joined') || q.get('gift')) && !fromHash()) setTab(tabs.includes(c.default_tab) ? c.default_tab : tabs[0]);
+  }
   if (!fromHash()) setTab('join');
+  (async () => {
+    const cfg = window.RKVR_CONFIG || {};
+    try {
+      const res = await fetch(cfg.supabaseUrl + '/rest/v1/landing_pages?select=*&slug=eq.' + PAGE.slug, { headers: { apikey: cfg.supabaseKey } });
+      const rows = res.ok ? await res.json() : null;
+      const c = rows && rows[0];
+      if (!c) { if (PAGE.slug !== 'mission-valley' && rows) location.replace('/offer/' + location.search + location.hash); return; }
+      if (c.status !== 'live' && !q.get('preview')) { location.replace('/offer/' + location.search + location.hash); return; }
+      applyPage(c);
+    } catch (_) { /* keep the built-in content */ }
+    finally { document.documentElement.classList.remove('lp-loading'); }
+  })();
+  // Count the visit (once per visitor per day; no personal data)
+  try {
+    let vid = localStorage.getItem('rkvr-visitor'); if (!vid) { vid = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)); localStorage.setItem('rkvr-visitor', vid); }
+    if (!q.get('preview')) fetch(FN + 'lp-view', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: PAGE.slug, utm_campaign: attr.utm_campaign || '', source: attr.utm_source || '', visitor: vid }), keepalive: true }).catch(() => {});
+  } catch (_) {}
 
   // A gift code in the link (from a gift email): fill it in
   if (q.get('code')) { $('#j-code').value = q.get('code').toUpperCase().slice(0, 20); $('#j-code-box').open = true; }
@@ -460,7 +505,7 @@ textarea.input { resize: vertical; min-height: 60px; font-size: 15px; }
     if (!isEmail(email)) { showErr('#j-err', 'Please enter a valid email address.'); $('#j-email').focus(); return; }
     const b = $('#j-submit'); b.disabled = true; b.textContent = 'Opening secure checkout…';
     try {
-      const r = await post('membership-checkout', { guest: { name, email, phone: $('#j-phone').value.trim() }, gift_code: $('#j-code').value.trim() || undefined, return_url: here() + '#join' });
+      const r = await post('membership-checkout', { page: PAGE.slug, utm_campaign: attr.utm_campaign || undefined, guest: { name, email, phone: $('#j-phone').value.trim() }, gift_code: $('#j-code').value.trim() || undefined, return_url: here() + '#join' });
       try { window.rkvrTrackLead && window.rkvrTrackLead({ email, kind: 'join' }); } catch (_) {}
       location.href = r.url;
     } catch (e) {
@@ -486,7 +531,7 @@ textarea.input { resize: vertical; min-height: 60px; font-size: 15px; }
     if (!isEmail(f.buyer_email)) { showErr('#g-err', 'Please enter your email address.'); $('#g-bemail').focus(); return; }
     f.deliver_on = when() === 'xmas' ? XMAS : when() === 'date' ? $('#g-date').value : null;
     if (when() === 'date' && !f.deliver_on) { showErr('#g-err', 'Pick the day to send it.'); $('#g-date').focus(); return; }
-    f.return_url = here() + '#gift-' + giftKind;
+    f.return_url = here() + '#gift-' + giftKind; f.page = PAGE.slug; f.utm_campaign = attr.utm_campaign || undefined;
     const b = $('#g-submit'), was = b.textContent; b.disabled = true; b.textContent = 'Opening secure checkout…';
     try { const r = await post('gift-checkout', f); location.href = r.url; }
     catch (e) { showErr('#g-err', friendly(e)); b.disabled = false; b.textContent = was; }
@@ -524,7 +569,7 @@ textarea.input { resize: vertical; min-height: 60px; font-size: 15px; }
     if (!isEmail(email)) { showErr('#f-err', 'Please enter a valid email address.'); $('#f-email').focus(); return; }
     const b = $('#f-submit'); b.disabled = true; b.textContent = 'Saving…';
     try {
-      const data = await post('lead-capture', Object.assign({}, attr, { first_name: first, email, phone: $('#f-phone').value.trim(), sms_opt_in: $('#f-sms').checked,
+      const data = await post('lead-capture', Object.assign({}, attr, { page: PAGE.slug, first_name: first, email, phone: $('#f-phone').value.trim(), sms_opt_in: $('#f-sms').checked,
         spa: 'mission-valley', company: $('#f-company').value, elapsed_ms: Date.now() - started }));
       if (data.member) $('#done-msg').textContent = 'Good news: you’re already an RKVR member. We’ll email you when booking opens on February 1, 2027.';
       $('#form-view').hidden = true; $('#done-view').hidden = false;

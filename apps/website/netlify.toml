@@ -6,3 +6,9 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+# Landing pages made in HQ: /offer/<slug> all use the same page, which loads its content by slug
+[[redirects]]
+  from = "/offer/:slug"
+  to = "/offer/index.html"
+  status = 200

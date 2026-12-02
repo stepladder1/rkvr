@@ -1,7 +1,7 @@
 // Buy a digital gift (public: no RKVR account needed). Returns a Stripe Checkout link.
 // body: { kind: 'month' | 'session', buyer_name, buyer_email, recipient_name, recipient_email, message, deliver_on: 'YYYY-MM-DD' | null, return_url }
 // The gift is made "pending" now; Stripe's payment marks it paid, and it's emailed on deliver_on (or right away).
-const { reply, stripe, db, allowedReturn, withParam, withSession } = require('../lib/shared');
+const { reply, stripe, db, allowedReturn, withParam, withSession, attribution } = require('../lib/shared');
 const gifts = require('../lib/gifts');
 
 exports.handler = async event => {
@@ -22,6 +22,7 @@ exports.handler = async event => {
     const back = allowedReturn(b.return_url) ? b.return_url : 'https://rkvr.netlify.app/offer/';
     const price = await gifts.priceFor(b.kind);
     const spa = await db('spas?select=id&slug=eq.mission-valley');
+    const att = await attribution(b);
     const clean = (v, n) => String(v || '').trim().slice(0, n) || null;
 
     let row;
@@ -31,7 +32,7 @@ exports.handler = async event => {
           code: gifts.newCode(), kind: b.kind, amount_cents: price.cents,
           buyer_name: clean(b.buyer_name, 80), buyer_email: String(b.buyer_email).trim().toLowerCase(),
           recipient_name: clean(b.recipient_name, 80), recipient_email: String(b.recipient_email).trim().toLowerCase(),
-          message: clean(b.message, 500), deliver_on: deliver, spa_id: spa && spa[0] ? spa[0].id : null } });
+          message: clean(b.message, 500), deliver_on: deliver, spa_id: spa && spa[0] ? spa[0].id : null, landing_page_id: att.landing_page_id, campaign_id: att.campaign_id } });
         row = r && r[0];
       } catch (e) { if (!/duplicate|unique/i.test(e.message)) throw e; }
     }

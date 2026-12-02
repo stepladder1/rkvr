@@ -15,3 +15,9 @@
 # Nurture emails (Resend): every 5 minutes, enroll new leads and send the drip emails that are due
 [functions."email-cron"]
   schedule = "*/5 * * * *"
+
+# Landing pages made in HQ: /offer/<slug> all use the same page, which loads its content by slug
+[[redirects]]
+  from = "/offer/:slug"
+  to = "/offer/index.html"
+  status = 200

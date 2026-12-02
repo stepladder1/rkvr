@@ -18,6 +18,7 @@ async function syncSubscription(sub) {
     is_founding: m.rkvr_founding === '1', status,
     current_period_start: day(start), current_period_end: day(end),
     stripe_subscription_id: sub.id,
+    ...(m.rkvr_page ? { landing_page_id: m.rkvr_page } : {}), ...(m.rkvr_campaign ? { campaign_id: m.rkvr_campaign } : {}),
     started_at: sub.start_date ? new Date(sub.start_date * 1000).toISOString() : null,
     canceled_at: status === 'canceled' ? new Date((sub.canceled_at || sub.ended_at || Date.now() / 1000) * 1000).toISOString() : null
   };

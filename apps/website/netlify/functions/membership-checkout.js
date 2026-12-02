@@ -6,7 +6,7 @@
 //    Their RKVR account is made if they don't have one yet.
 // Founding rate if they join by the plan's cutoff date (locked in for as long as they stay).
 // Before opening day (plan.billing_starts) nothing is charged: Stripe holds the first charge until 7 AM Pacific that day.
-const { reply, stripe, db, caller, allowedReturn, isStaffFor, findOrCreateClient, customerFor, withParam, withSession } = require('../lib/shared');
+const { reply, stripe, db, caller, allowedReturn, isStaffFor, findOrCreateClient, customerFor, withParam, withSession, attribution } = require('../lib/shared');
 
 exports.handler = async event => {
   if (event.httpMethod === 'OPTIONS') return reply(event, 204, {});
@@ -51,6 +51,11 @@ exports.handler = async event => {
       price_data: { currency: 'usd', unit_amount: rate, recurring: { interval: 'month' }, product_data: { name: plan.name + (founding ? ' · founding rate' : '') } }
     };
     const meta = { rkvr_client_id: who.id, rkvr_plan: 'rkvr', rkvr_rate_cents: String(rate), rkvr_founding: founding ? '1' : '0', rkvr_home_spa: who.home_spa_id || '', rkvr_signed_up_by: body.for && me ? me.id : '' };
+    // Landing page and ad campaign this join came from (for HQ's campaign results)
+    const att = await attribution(body);
+    if (att.landing_page_id) meta.rkvr_page = att.landing_page_id;
+    if (att.campaign_id) meta.rkvr_campaign = att.campaign_id;
+
     // A month gift: check it now (it's marked used when the membership starts)
     let gift = null;
     if (body.gift_code) {

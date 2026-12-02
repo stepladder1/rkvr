@@ -148,6 +148,7 @@ tr.dim td { opacity: .5; }
 
 .btn { border: 1px solid var(--line-strong); background: var(--panel); border-radius: 8px; padding: 7px 12px; font-size: 12.5px; font-weight: 600; }
 .btn:hover { border-color: var(--fg); }
+a.btn { color: inherit; text-decoration: none; display: inline-flex; align-items: center; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-primary:hover { border-color: var(--accent); filter: brightness(1.05); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
@@ -1494,7 +1495,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   }
 
   /* ---------------- Marketing: leads, nurture drips, email templates, partners (live) ---------------- */
-  const LM_VIEWS = [{ id: 'leads', name: 'Leads' }, { id: 'nurture', name: 'Nurture emails' }, { id: 'templates', name: 'Email templates' }, { id: 'gifts', name: 'Gifts' }, { id: 'partners', name: 'Lead sources' }, { id: 'campaigns', name: 'Client campaigns' }];
+  const LM_VIEWS = [{ id: 'campaigns', name: 'Campaigns' }, { id: 'leads', name: 'Leads' }, { id: 'pages', name: 'Landing pages' }, { id: 'nurture', name: 'Nurture emails' }, { id: 'templates', name: 'Email templates' }, { id: 'gifts', name: 'Gifts' }, { id: 'partners', name: 'Lead sources' }, { id: 'clientmsg', name: 'Client messages' }];
   const LM_SOURCES = { tiktok: 'TikTok', facebook: 'Facebook', instagram: 'Instagram', google: 'Google', youtube: 'YouTube', website: 'Website', partner: 'Partner', referral: 'Referral', email: 'Email', other: 'Other' };
   const LM_STATUS = { new: 'New', nurturing: 'Nurturing', member: 'Member', unsubscribed: 'Unsubscribed', bounced: 'Bounced', closed: 'Closed' };
   const LM_ST_CLS = { new: 'st-ice', nurturing: 'st-warn', member: 'st-good', unsubscribed: 'st-off', bounced: 'st-bad', closed: 'st-off' };
@@ -1511,7 +1512,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
     const C = window.RKVR_CLOUD; if (!C) return;
     state.lm = Object.assign({}, state.lm, { loading: true });
     const safe = p => Promise.resolve(p).catch(e => ({ error: e.message || 'error' }));
-    const [leads, drips, templates, partners, sends, enroll, spas, info, giftRows] = await Promise.all([
+    const [leads, drips, templates, partners, sends, enroll, spas, info, giftRows, pages, campaigns, cStats, pStats] = await Promise.all([
       safe(C.rest('leads?select=*,spa:spa_id(name),partner:partner_id(name)&order=created_at.desc&limit=2000')),
       safe(C.rest('drips?select=*,spa:spa_id(name),steps:drip_steps(id,position,wait_days,template_id)&order=created_at')),
       safe(C.rest('email_templates?select=*&order=name')),
@@ -1520,11 +1521,17 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
       safe(C.rest('drip_enrollments?select=drip_id,lead_id,status,step&limit=10000')),
       safe(C.rest('spas?select=id,name,status&order=name')),
       safe(C.callFn('email-admin', { status: true })),
-      safe(C.rest('gifts?select=*&order=created_at.desc&limit=500'))
+      safe(C.rest('gifts?select=*&order=created_at.desc&limit=500')),
+      safe(C.rest('landing_pages?select=*&order=created_at')),
+      safe(C.rest('ad_campaigns?select=*&order=created_at.desc')),
+      safe(C.rpc('campaign_stats')),
+      safe(C.rpc('page_stats'))
     ]);
     const arr = x => Array.isArray(x) ? x : [];
     state.lm = { loaded: true, missing: !Array.isArray(leads), err: leads && leads.error, leads: arr(leads), drips: arr(drips), templates: arr(templates), partners: arr(partners),
-      sends: arr(sends), enroll: arr(enroll), spas: arr(spas), info: info && !info.error ? info : { error: info && info.error }, gifts: arr(giftRows), giftsMissing: !Array.isArray(giftRows) };
+      sends: arr(sends), enroll: arr(enroll), spas: arr(spas), info: info && !info.error ? info : { error: info && info.error }, gifts: arr(giftRows), giftsMissing: !Array.isArray(giftRows),
+      pages: arr(pages), campaigns: arr(campaigns), campMissing: !Array.isArray(campaigns),
+      campStats: Object.fromEntries(arr(cStats).map(r => [r.campaign_id, r])), pageStats: Object.fromEntries(arr(pStats).map(r => [r.landing_page_id, r])) };
     if (state.lmT && state.lmT.id) { const t = state.lm.templates.find(x => x.id === state.lmT.id); if (t && !state.lmTDirty) state.lmT = Object.assign({}, t); }
     if (!state.lmT && state.lm.templates[0]) state.lmT = Object.assign({}, state.lm.templates[0]);
     render();
@@ -1535,15 +1542,15 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   }
 
   function renderMarketing() {
-    if (!state.lmView) state.lmView = 'leads';
-    if (state.lmView === 'campaigns') return renderCampaigns(lmTabs());
-    const top = head('Marketing', 'Leads from ads and the landing page, gifts, the nurture emails leads get, and the templates behind them.') + lmTabs();
+    if (!state.lmView) state.lmView = 'campaigns';
+    if (state.lmView === 'clientmsg') return renderCampaigns(lmTabs());
+    const top = head('Marketing', 'Campaigns and their landing pages, the leads, joins and gifts they bring in, and the nurture emails leads get.') + lmTabs();
     const C = window.RKVR_CLOUD;
     if (!C || !C.profile) return top + `<section class="panel"><div class="empty">Leads and nurture emails work on the live dashboard, signed in.</div></section>`;
     const lm = state.lm;
     if (!lm || !lm.loaded) { if (!lm || !lm.loading) lmLoad(); return top + `<section class="panel"><div class="empty">Loading leads…</div></section>`; }
     if (lm.missing) return top + `<section class="panel"><div class="banner banner-warn"><span>Leads aren’t set up in the database yet. Run the leads and nurture SQL in Supabase, then refresh.</span></div></section>`;
-    const v = { leads: lmLeads, nurture: lmNurture, templates: lmTemplates, gifts: lmGifts, partners: lmPartners }[state.lmView] || lmLeads;
+    const v = { campaigns: lmCampaigns, leads: lmLeads, pages: lmPages, nurture: lmNurture, templates: lmTemplates, gifts: lmGifts, partners: lmPartners }[state.lmView] || lmLeads;
     if (state.lmView === 'templates' && state.lmT) setTimeout(() => lmPreview(true), 0);
     return top + (lmEdit() ? '' : '<div class="banner banner-ice"><span><b>View only.</b> Super Admins edit nurture emails, templates and lead sources.</span></div>') + v();
   }
@@ -1726,6 +1733,172 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   }
 
 
+
+  /* ----- Campaigns (ad campaigns run by RKVR or a marketing firm) ----- */
+  const PLATFORMS = { tiktok: 'TikTok', facebook: 'Facebook', instagram: 'Instagram', google: 'Google', youtube: 'YouTube', email: 'Email', other: 'Other' };
+  const CAMP_ST = { active: ['Running', 'st-good'], paused: ['Paused', 'st-warn'], ended: ['Ended', 'st-off'] };
+  const slugify = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  const pageUrl = p => p ? (p.slug === 'mission-valley' ? LANDING_URL : LANDING_URL + p.slug) : LANDING_URL;
+  const adLink = c => { const p = state.lm.pages.find(x => x.id === c.landing_page_id); return pageUrl(p) + '?utm_source=' + encodeURIComponent(c.platform || 'other') + '&utm_medium=paid&utm_campaign=' + encodeURIComponent(c.slug); };
+  const pct = (a, b) => b ? (a / b * 100).toFixed(a / b < 0.1 ? 1 : 0) + '%' : '—';
+  const dshort = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
+
+  function lmCampaigns() {
+    const lm = state.lm;
+    if (lm.campMissing) return '<section class="panel"><div class="banner banner-warn"><span>Campaigns aren’t set up in the database yet. Run the campaigns and landing pages SQL in Supabase, then refresh.</span></div></section>';
+    const st = id => lm.campStats[id] || { visits: 0, leads: 0, joins: 0, gifts: 0, gift_cents: 0, members: 0 };
+    const tot = lm.campaigns.reduce((a, c) => { const s = st(c.id); a.v += +s.visits; a.l += +s.leads; a.j += +s.joins; a.g += +s.gift_cents; return a; }, { v: 0, l: 0, j: 0, g: 0 });
+    const rows = lm.campaigns.map(c => {
+      const s = st(c.id), p = lm.pages.find(x => x.id === c.landing_page_id), part = lm.partners.find(x => x.id === c.partner_id), cs = CAMP_ST[c.status] || [c.status, 'st-off'];
+      const cpl = c.budget_cents && +s.leads ? fmt(c.budget_cents / 100 / s.leads) : '—';
+      return `<tr class="clickable" data-lm-camp="${c.id}" style="cursor:pointer"><td><div class="cell-main">${esc(c.name)}</div><div class="cell-sub">${esc(PLATFORMS[c.platform] || c.platform)}${part ? ' · ' + esc(part.name) : ''}</div></td>
+        <td>${p ? esc(p.name) : '<span class="cell-sub">Main page</span>'}</td>
+        <td><span class="st ${cs[1]}">${cs[0]}</span><div class="cell-sub">${[dshort(c.starts_on), dshort(c.ends_on)].filter(Boolean).join(' – ')}</div></td>
+        <td class="num">${num(+s.visits)}</td><td class="num">${num(+s.leads)}<div class="cell-sub">${pct(+s.leads, +s.visits)}</div></td>
+        <td class="num">${num(+s.joins)}</td><td class="num">${num(+s.gifts)}<div class="cell-sub">${+s.gift_cents ? fmt(s.gift_cents / 100) : ''}</div></td>
+        <td class="num">${c.budget_cents ? fmt(c.budget_cents / 100) : '—'}<div class="cell-sub">${cpl !== '—' ? cpl + ' / lead' : ''}</div></td></tr>`;
+    }).join('');
+    return `<div class="kpis">
+        ${kpi('Running campaigns', num(lm.campaigns.filter(c => c.status === 'active').length), num(lm.campaigns.length) + ' in all')}
+        ${kpi('Page visits', num(tot.v), 'From campaign ad links')}
+        ${kpi('Leads', num(tot.l), tot.v ? pct(tot.l, tot.v) + ' of visits' : 'Conversion shows here')}
+        ${kpi('Joined', num(tot.j), 'Founding members from campaigns')}
+        ${kpi('Gift sales', fmt(tot.g / 100), 'Bought through campaign pages')}
+      </div>
+      <section class="panel" style="margin-bottom:16px"><div class="panel-head"><h2>Campaigns</h2><span class="note">Click a campaign to edit it and copy its ad link</span></div>
+        ${rows ? `<div class="tbl-wrap"><table><thead><tr><th>Campaign</th><th>Landing page</th><th>Status</th><th class="num">Visits</th><th class="num">Leads</th><th class="num">Joined</th><th class="num">Gifts</th><th class="num">Budget</th></tr></thead><tbody>${rows}</tbody></table></div>`
+          : '<div class="empty">No campaigns yet. Add one for each set of ads (for example “TikTok · Holiday gifts”) so HQ can show what each one brings in.</div>'}
+        ${lmEdit() ? '<button class="btn" type="button" data-lm-camp="new" style="margin-top:12px">+ New campaign</button>' : ''}
+      </section>
+      ${state.lmCamp ? lmCampEditor() : ''}`;
+  }
+  function lmCampDraft() {
+    if (!state.lmCD || state.lmCD._for !== state.lmCamp) {
+      const c = state.lmCamp === 'new' ? { name: '', slug: '', platform: 'tiktok', status: 'active', landing_page_id: (state.lm.pages[0] || {}).id || null } : Object.assign({}, state.lm.campaigns.find(x => x.id === state.lmCamp));
+      c.budget = c.budget_cents ? String(c.budget_cents / 100) : '';
+      c._for = state.lmCamp; c._slugTouched = state.lmCamp !== 'new';
+      state.lmCD = c;
+    }
+    return state.lmCD;
+  }
+  function lmCampEditor() {
+    const lm = state.lm, c = lmCampDraft(), ro = lmEdit() ? '' : 'disabled';
+    const opt = (list, sel, label, none) => (none ? `<option value="">${none}</option>` : '') + list.map(x => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>${esc(label(x))}</option>`).join('');
+    const link = c.slug ? adLink(c) : '';
+    return `<section class="panel" id="lm-camp-ed"><div class="panel-head"><h2>${c.id ? 'Edit campaign' : 'New campaign'}</h2><button class="linkish" type="button" data-lm-camp="">Close</button></div>
+      <div class="fr-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px 20px;align-items:start">
+        <div class="form-row"><label for="lm-cn">Campaign name</label><input class="input" id="lm-cn" data-lm-cf="name" value="${esc(c.name)}" placeholder="TikTok · Holiday gifts" ${ro}></div>
+        <div class="form-row"><label for="lm-cs">Tracking name <span class="cell-sub">(utm_campaign in the ad link)</span></label><input class="input" id="lm-cs" data-lm-cf="slug" value="${esc(c.slug)}" placeholder="tiktok-holiday" ${ro}></div>
+        <div class="form-row"><label for="lm-cp">Platform</label><select class="input" id="lm-cp" data-lm-cf="platform" ${ro}>${Object.keys(PLATFORMS).map(k => `<option value="${k}" ${k === c.platform ? 'selected' : ''}>${PLATFORMS[k]}</option>`).join('')}</select></div>
+        <div class="form-row"><label for="lm-cpt">Run by</label><select class="input" id="lm-cpt" data-lm-cf="partner_id" ${ro}>${opt(lm.partners.filter(p => !p.revoked_at), c.partner_id, p => p.name, 'RKVR')}</select></div>
+        <div class="form-row"><label for="lm-clp">Landing page</label><select class="input" id="lm-clp" data-lm-cf="landing_page_id" ${ro}>${opt(lm.pages, c.landing_page_id, p => p.name + (p.status === 'live' ? '' : ' (draft)'), 'Main page')}</select></div>
+        <div class="form-row"><label for="lm-cd">Nurture emails for its leads</label><select class="input" id="lm-cd" data-lm-cf="drip_id" ${ro}>${opt(lm.drips, c.drip_id, d => d.name + (d.status === 'active' ? '' : ' (off)'), 'The usual nurture emails')}</select></div>
+        <div class="form-row"><span class="label">Dates</span><div style="display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center"><input class="input" type="date" data-lm-cf="starts_on" value="${esc(c.starts_on || '')}" aria-label="Starts" ${ro}><span>to</span><input class="input" type="date" data-lm-cf="ends_on" value="${esc(c.ends_on || '')}" aria-label="Ends" ${ro}></div></div>
+        <div class="form-row"><label for="lm-cb">Budget <span class="cell-sub">(optional, for cost per lead)</span></label><input class="input" id="lm-cb" data-lm-cf="budget" inputmode="decimal" value="${esc(c.budget)}" placeholder="$" ${ro}></div>
+        <div class="form-row"><label for="lm-cst">Status</label><select class="input" id="lm-cst" data-lm-cf="status" ${ro}>${Object.keys(CAMP_ST).map(k => `<option value="${k}" ${k === c.status ? 'selected' : ''}>${CAMP_ST[k][0]}</option>`).join('')}</select></div>
+      </div>
+      <div class="form-row" style="margin-top:6px"><label for="lm-cnote">Notes</label><textarea class="input" id="lm-cnote" data-lm-cf="notes" style="min-height:60px" ${ro}>${esc(c.notes || '')}</textarea></div>
+      <div class="banner banner-ice" style="display:block;margin-top:12px"><b>Ad link</b> <span class="cell-sub">give this to whoever runs the ads; every visit, lead, join and gift from it counts toward this campaign</span>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><code id="lm-clink" style="word-break:break-all">${link ? esc(link) : 'Add a tracking name first'}</code>${link ? `<button class="btn btn-sm" type="button" data-lm-copy="${esc(link)}">Copy</button>` : ''}</div>
+        <div class="cell-sub" style="margin-top:6px">${c.id ? 'Save first if you changed the tracking name, platform or page.' : 'Save the campaign before the ads go live, so their visits count.'}</div></div>
+      ${lmEdit() ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center"><button class="btn btn-primary" type="button" data-lm-csave="1">Save campaign</button>${c.id ? '<span style="flex:1"></span><button class="linkish" type="button" data-lm-cdel="1">Delete campaign</button>' : ''}</div>` : ''}
+    </section>`;
+  }
+  async function lmSaveCamp() {
+    const c = state.lmCD;
+    if (!c.name.trim()) { toast('Give the campaign a name.'); return; }
+    const slug = slugify(c.slug || c.name);
+    if (!slug) { toast('Add a tracking name.'); return; }
+    const budget = c.budget ? Math.round(parseFloat(String(c.budget).replace(/[$,]/g, '')) * 100) : null;
+    if (c.budget && !(budget >= 0)) { toast('Budget should be a number, like 1500.'); return; }
+    if (c.starts_on && c.ends_on && c.ends_on < c.starts_on) { toast('The end date is before the start date.'); return; }
+    const body = { name: c.name.trim(), slug, platform: c.platform, partner_id: c.partner_id || null, landing_page_id: c.landing_page_id || null, drip_id: c.drip_id || null,
+      status: c.status, starts_on: c.starts_on || null, ends_on: c.ends_on || null, budget_cents: budget, notes: c.notes || null, updated_at: new Date().toISOString() };
+    try {
+      if (c.id) await lmRest('ad_campaigns?id=eq.' + c.id, { method: 'PATCH', body });
+      else { const r = await lmRest('ad_campaigns', { method: 'POST', prefer: 'return=representation', body }); state.lmCamp = r && r[0] ? r[0].id : null; }
+      state.lmCD = null; toast('Campaign saved'); addLog('Saved the campaign ' + body.name); lmLoad();
+    } catch (e) { toast(/duplicate|unique/i.test(e.message) ? 'Another campaign already uses that tracking name.' : e.message); }
+  }
+
+  /* ----- Landing pages ----- */
+  const HERO_IMG = { cryo: ['Cryo chamber', 'cryo/poster'], red: ['Red light booth', 'journey/desktop/f_0145'], comp: ['Compression chairs', 'journey/desktop/f_0233'], chair: ['Massage chairs', 'journey/desktop/f_0378'] };
+  const TAB_NAMES = { join: 'Join now', month: 'Gift a month', session: 'Gift a session', keep: 'Keep me informed' };
+  function lmPages() {
+    const lm = state.lm;
+    if (lm.campMissing) return '<section class="panel"><div class="banner banner-warn"><span>Landing pages aren’t set up in the database yet. Run the campaigns and landing pages SQL in Supabase, then refresh.</span></div></section>';
+    const st = id => lm.pageStats[id] || { visits: 0, leads: 0, joins: 0, gifts: 0, gift_cents: 0 };
+    const cards = lm.pages.map(p => { const s = st(p.id), used = lm.campaigns.filter(c => c.landing_page_id === p.id);
+      return `<div class="card-row" style="display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--line)">
+        <img src="https://rkvr-full-scroll.netlify.app/frames/${(HERO_IMG[p.hero] || HERO_IMG.cryo)[1]}.webp" alt="" style="width:120px;height:68px;object-fit:cover;border-radius:6px;background:var(--panel-2)">
+        <div style="min-width:0"><div class="cell-main" style="display:flex;gap:8px;align-items:center">${esc(p.name)} <span class="st ${p.status === 'live' ? 'st-good' : 'st-off'}">${p.status === 'live' ? 'Live' : 'Draft'}</span></div>
+          <div class="cell-sub"><a href="${pageUrl(p)}" target="_blank" rel="noopener">${pageUrl(p).replace('https://', '')}</a> · ${used.length ? 'Used by ' + used.map(c => esc(c.name)).join(', ') : 'Not in a campaign'}</div>
+          <div class="cell-sub">${num(+s.visits)} visits · ${num(+s.leads)} leads (${pct(+s.leads, +s.visits)}) · ${num(+s.joins)} joined · ${num(+s.gifts)} gifts</div></div>
+        <span style="display:flex;gap:6px"><button class="btn btn-sm" type="button" data-lm-page="${p.id}">Edit</button>${lmEdit() ? `<button class="btn btn-sm" type="button" data-lm-pdup="${p.id}">Duplicate</button>` : ''}</span></div>`; }).join('');
+    return `<section class="panel" style="margin-bottom:16px"><div class="panel-head"><h2>Landing pages</h2><span class="note">Each page has its own link. Point a campaign at a page to send its ads there.</span></div>
+        ${cards || '<div class="empty">No landing pages yet.</div>'}
+        ${lmEdit() ? '<button class="btn" type="button" data-lm-page="new" style="margin-top:12px">+ New landing page</button>' : ''}</section>
+      ${state.lmPage ? lmPageEditor() : ''}`;
+  }
+  function lmPageDraft() {
+    if (!state.lmPD || state.lmPD._for !== state.lmPage) {
+      const base = state.lm.pages.find(x => x.slug === 'mission-valley') || {};
+      const p = state.lmPage === 'new' ? Object.assign({}, base, { id: null, name: '', slug: '', status: 'draft' }) : Object.assign({}, state.lm.pages.find(x => x.id === state.lmPage));
+      if (state.lmPage.startsWith && state.lmPage.startsWith('dup:')) { Object.assign(p, state.lm.pages.find(x => x.id === state.lmPage.slice(4)), { id: null, status: 'draft' }); p.name += ' (copy)'; p.slug = (p.slug + '-copy').slice(0, 41); }
+      p.chipsText = (p.chips || []).join('\n'); p.tabs = (p.tabs || ['join', 'month', 'session', 'keep']).slice();
+      p._for = state.lmPage; state.lmPD = p;
+    }
+    return state.lmPD;
+  }
+  function lmPageEditor() {
+    const lm = state.lm, p = lmPageDraft(), ro = lmEdit() ? '' : 'disabled';
+    const heroOpts = Object.keys(HERO_IMG).map(k => `<label style="display:grid;gap:4px;cursor:pointer;font-size:12px;text-align:center"><input type="radio" name="lm-phero" value="${k}" ${p.hero === k ? 'checked' : ''} data-lm-pf="hero" ${ro} style="justify-self:center"><img src="https://rkvr-full-scroll.netlify.app/frames/${HERO_IMG[k][1]}.webp" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;border:2px solid ${p.hero === k ? 'var(--accent)' : 'transparent'}">${HERO_IMG[k][0]}</label>`).join('');
+    const tabBoxes = ['join', 'month', 'session', 'keep'].map(k => `<label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px"><input type="checkbox" data-lm-ptab="${k}" ${p.tabs.includes(k) ? 'checked' : ''} ${ro}> ${TAB_NAMES[k]}</label>`).join('');
+    const url = p.slug ? (p.slug === 'mission-valley' ? LANDING_URL : LANDING_URL + p.slug) : '';
+    return `<section class="panel" id="lm-page-ed"><div class="panel-head"><h2>${p.id ? 'Edit landing page' : 'New landing page'}</h2><button class="linkish" type="button" data-lm-page="">Close</button></div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start" class="lm-ed">
+        <div style="display:grid;gap:12px">
+          <div class="fr-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="form-row"><label for="lm-pn">Page name <span class="cell-sub">(HQ only)</span></label><input class="input" id="lm-pn" data-lm-pf="name" value="${esc(p.name)}" placeholder="Holiday gifts" ${ro}></div>
+            <div class="form-row"><label for="lm-ps">Web address</label><div style="display:flex;align-items:center;gap:4px"><span class="cell-sub" style="white-space:nowrap">/offer/</span><input class="input" id="lm-ps" data-lm-pf="slug" value="${esc(p.slug)}" placeholder="holiday" ${p.slug === 'mission-valley' && p.id ? 'disabled title="The main page keeps its address"' : ro}></div></div>
+            <div class="form-row"><label for="lm-pspa">Location</label><select class="input" id="lm-pspa" data-lm-pf="spa_id" ${ro}>${lm.spas.map(s => `<option value="${s.id}" ${s.id === p.spa_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
+            <div class="form-row"><label for="lm-pst">Status</label><select class="input" id="lm-pst" data-lm-pf="status" ${ro}><option value="draft" ${p.status !== 'live' ? 'selected' : ''}>Draft (only you can preview)</option><option value="live" ${p.status === 'live' ? 'selected' : ''}>Live</option></select></div>
+          </div>
+          <div class="form-row"><label for="lm-pe">Small heading above the headline</label><input class="input" id="lm-pe" data-lm-pf="eyebrow" value="${esc(p.eyebrow || '')}" ${ro}></div>
+          <div class="fr-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="form-row"><label for="lm-ph">Headline</label><input class="input" id="lm-ph" data-lm-pf="headline" value="${esc(p.headline || '')}" ${ro}></div>
+            <div class="form-row"><label for="lm-pha">Headline, second part <span class="cell-sub">(in blue)</span></label><input class="input" id="lm-pha" data-lm-pf="headline_accent" value="${esc(p.headline_accent || '')}" ${ro}></div>
+          </div>
+          <div class="form-row"><label for="lm-pi">Intro</label><textarea class="input" id="lm-pi" data-lm-pf="intro" style="min-height:76px" ${ro}>${esc(p.intro || '')}</textarea><span class="cell-sub">**bold** for emphasis</span></div>
+          <div class="form-row"><label for="lm-pc">Chips under the intro <span class="cell-sub">(one per line)</span></label><textarea class="input" id="lm-pc" data-lm-pf="chipsText" style="min-height:76px" ${ro}>${esc(p.chipsText)}</textarea></div>
+          <div class="form-row"><span class="label">Background image</span><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${heroOpts}</div></div>
+          <div class="form-row"><span class="label">Choices on the page</span><div>${tabBoxes}</div>
+            <label for="lm-pdt" class="cell-sub" style="margin-top:6px">Opens on</label><select class="input" id="lm-pdt" data-lm-pf="default_tab" style="max-width:220px" ${ro}>${p.tabs.map(k => `<option value="${k}" ${p.default_tab === k ? 'selected' : ''}>${TAB_NAMES[k]}</option>`).join('')}</select></div>
+          <div class="form-row"><label for="lm-pt">Browser tab and link-preview title</label><input class="input" id="lm-pt" data-lm-pf="seo_title" value="${esc(p.seo_title || '')}" ${ro}></div>
+          ${lmEdit() ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn btn-primary" type="button" data-lm-psave="1">Save page</button>${url && p.id ? `<a class="btn" href="${url}${p.status === 'live' ? '' : '?preview=1'}" target="_blank" rel="noopener">Open ↗</a><button class="btn" type="button" data-lm-copy="${url}">Copy link</button>` : ''}${p.id && p.slug !== 'mission-valley' ? '<span style="flex:1"></span><button class="linkish" type="button" data-lm-pdel="1">Delete page</button>' : ''}</div>` : ''}
+          <p class="cell-sub" style="margin:0">Prices, dates, the room tour, FAQ and forms are the same on every page and update automatically.</p>
+        </div>
+        <div><div class="cell-sub" style="margin-bottom:6px">Preview of the saved page${p.id ? '' : ' (save to see it)'}</div>
+          ${p.id ? `<iframe id="lm-pprev" title="Landing page preview" src="${url}?preview=1&hqpreview=${Date.now()}" style="width:100%;height:720px;border:1px solid var(--line);border-radius:8px;background:#0E1216"></iframe>` : '<div class="empty" style="height:200px;display:grid;place-items:center">Save the page to preview it.</div>'}</div>
+      </div></section>`;
+  }
+  async function lmSavePage() {
+    const p = state.lmPD;
+    const slug = p.id && p.slug === 'mission-valley' ? 'mission-valley' : slugify(p.slug || p.name).slice(0, 41);
+    if (!String(p.name || '').trim()) { toast('Give the page a name.'); return; }
+    if (!slug) { toast('Add a web address.'); return; }
+    if (!p.tabs.length) { toast('Pick at least one choice for the page.'); return; }
+    if (!String(p.headline || '').trim()) { toast('Add a headline.'); return; }
+    const body = { name: p.name.trim(), slug, spa_id: p.spa_id || null, status: p.status, eyebrow: p.eyebrow || null, headline: p.headline.trim(), headline_accent: p.headline_accent || null,
+      intro: p.intro || null, chips: String(p.chipsText || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 6), hero: p.hero || 'cryo',
+      tabs: ['join', 'month', 'session', 'keep'].filter(k => p.tabs.includes(k)), default_tab: p.tabs.includes(p.default_tab) ? p.default_tab : p.tabs[0], seo_title: p.seo_title || null, updated_at: new Date().toISOString() };
+    try {
+      if (p.id) await lmRest('landing_pages?id=eq.' + p.id, { method: 'PATCH', body });
+      else { const r = await lmRest('landing_pages', { method: 'POST', prefer: 'return=representation', body }); state.lmPage = r && r[0] ? r[0].id : null; }
+      state.lmPD = null; toast('Page saved'); addLog('Saved the landing page ' + body.name); lmLoad();
+    } catch (e) { toast(/duplicate|unique/i.test(e.message) ? 'Another page already uses that web address.' : e.message); }
+  }
+
   /* ----- Gifts ----- */
   const GIFT_ST = { pending: ['Not paid', 'st-off'], paid: ['Paid, scheduled', 'st-warn'], sent: ['Sent', 'st-ice'], redeemed: ['Used', 'st-good'], refunded: ['Refunded', 'st-off'], void: ['Void', 'st-off'] };
   function lmGifts() {
@@ -1827,7 +2000,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   }
 
   document.addEventListener('click', async e => {
-    const t = e.target.closest('button, tr[data-lm-lead]');
+    const t = e.target.closest('button, tr[data-lm-lead], tr[data-lm-camp]');
     if (!t || !t.closest('#main')) return;
     const d = t.dataset;
     if (d.lmView) { state.lmView = d.lmView; render(); if (d.lmView === 'templates') lmPreview(true); return; }
@@ -1835,6 +2008,8 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
     if (d.lmMore) { state.lmLim = (state.lmLim || 50) + 50; $('#lm-body').innerHTML = lmLeadRows(); return; }
     if (d.lmCsv) { lmCsv(); return; }
     if (d.lmCopy) { lmCopy(d.lmCopy); return; }
+    if (d.lmCamp !== undefined) { state.lmCamp = d.lmCamp || null; state.lmCD = null; render(); if (state.lmCamp) { const el = $('#lm-camp-ed'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
+    if (d.lmPage !== undefined) { state.lmPage = d.lmPage || null; state.lmPD = null; render(); if (state.lmPage) { const el = $('#lm-page-ed'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
     if (!lmEdit()) { if (d.lmT) { state.lmT = Object.assign({}, state.lm.templates.find(x => x.id === d.lmT)); render(); lmPreview(true); } else if (d.lmOpenT) { state.lmT = Object.assign({}, state.lm.templates.find(x => x.id === d.lmOpenT)); state.lmView = 'templates'; render(); lmPreview(true); } return; }
     if (d.lmClose || d.lmReopen) {
       const id = d.lmClose || d.lmReopen;
@@ -1903,6 +2078,11 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
     if (d.lmGsend) { t.disabled = true; try { await window.RKVR_CLOUD.callFn('gift-admin', { resend: d.lmGsend }); toast('Gift emailed again'); lmLoad(); } catch (err) { t.disabled = false; toast(err.message); } return; }
     if (d.lmGvoid) { if (!confirmTwice(t, 'Click again to void')) return; try { await window.RKVR_CLOUD.callFn('gift-admin', { void: d.lmGvoid }); toast('Gift voided. Its code no longer works.'); addLog('Voided a gift'); lmLoad(); } catch (err) { toast(err.message); } return; }
     if (d.lmHidekey) { state.lmNewKey = null; render(); return; }
+    if (d.lmCsave) { t.disabled = true; await lmSaveCamp(); t.disabled = false; return; }
+    if (d.lmCdel) { if (!confirmTwice(t, 'Click again to delete')) return; try { await lmRest('ad_campaigns?id=eq.' + state.lmCD.id, { method: 'DELETE' }); state.lmCamp = null; state.lmCD = null; toast('Campaign deleted. Its leads keep their history.'); lmLoad(); } catch (err) { toast(err.message); } return; }
+    if (d.lmPdup) { state.lmPage = 'dup:' + d.lmPdup; state.lmPD = null; render(); const el = $('#lm-page-ed'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (d.lmPsave) { t.disabled = true; await lmSavePage(); t.disabled = false; return; }
+    if (d.lmPdel) { if (!confirmTwice(t, 'Click again to delete')) return; try { await lmRest('landing_pages?id=eq.' + state.lmPD.id, { method: 'DELETE' }); state.lmPage = null; state.lmPD = null; toast('Page deleted. Its link now opens the main page.'); lmLoad(); } catch (err) { toast(err.message); } return; }
   });
   // "Click again to …": a second click within 4 seconds confirms
   function confirmTwice(btn, label) {
@@ -1914,6 +2094,8 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   document.addEventListener('input', e => {
     const d = e.target.dataset || {};
     if (e.target.id === 'lm-q') { state.lmF = Object.assign({}, state.lmF, { q: e.target.value }); state.lmLim = 50; $('#lm-body').innerHTML = lmLeadRows(); return; }
+    if (d.lmCf && state.lmCD) { state.lmCD[d.lmCf] = e.target.value; if (d.lmCf === 'name' && state.lmCD.id == null && !state.lmCD._slugTouched) { state.lmCD.slug = slugify(e.target.value); const sl = $('#lm-cs'); if (sl) sl.value = state.lmCD.slug; } if (d.lmCf === 'slug') state.lmCD._slugTouched = true; const lk = $('#lm-clink'); if (lk && state.lmCD.slug) lk.textContent = adLink(Object.assign({}, state.lmCD, { slug: slugify(state.lmCD.slug) })); return; }
+    if (d.lmPf && state.lmPD && e.target.type !== 'radio') { state.lmPD[d.lmPf] = e.target.value; if (d.lmPf === 'name' && !state.lmPD.id && !state.lmPD._slugTouched) { state.lmPD.slug = slugify(e.target.value).slice(0, 41); const sl = $('#lm-ps'); if (sl) sl.value = state.lmPD.slug; } if (d.lmPf === 'slug') state.lmPD._slugTouched = true; return; }
     if (d.lmTf && state.lmT) { state.lmT[d.lmTf] = e.target.value; state.lmTDirty = true; lmPreview(); return; }
     if (d.lmDd && d.k === 'name') { lmDraft(state.lm.drips.find(x => x.id === d.lmDd)).name = e.target.value; return; }
     if (d.lmStep && d.k === 'wait_days') { lmDraft(state.lm.drips.find(x => x.id === d.lmStep)).steps[+d.i].wait_days = e.target.value; return; }
@@ -1921,6 +2103,10 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   });
   document.addEventListener('change', e => {
     const d = e.target.dataset || {};
+    if (d.lmCf && state.lmCD) { state.lmCD[d.lmCf] = e.target.value; const lk = $('#lm-clink'); if (lk && state.lmCD.slug) lk.textContent = adLink(Object.assign({}, state.lmCD, { slug: slugify(state.lmCD.slug) })); return; }
+    if (d.lmPf === 'hero' && state.lmPD) { state.lmPD.hero = e.target.value; render(); return; }
+    if (d.lmPtab && state.lmPD) { const k = d.lmPtab; state.lmPD.tabs = e.target.checked ? state.lmPD.tabs.concat(k) : state.lmPD.tabs.filter(x => x !== k); state.lmPD.tabs = ['join', 'month', 'session', 'keep'].filter(x => state.lmPD.tabs.includes(x)); render(); return; }
+    if (d.lmPf && state.lmPD) { state.lmPD[d.lmPf] = e.target.value; return; }
     if (e.target.id === 'lm-gf') { state.lmGF = e.target.value; render(); return; }
     if (e.target.id === 'lm-src' || e.target.id === 'lm-st') { state.lmF = Object.assign({}, state.lmF, { [e.target.id === 'lm-src' ? 'source' : 'status']: e.target.value }); state.lmLim = 50; $('#lm-body').innerHTML = lmLeadRows(); return; }
     if (d.lmDd && d.k !== 'name') { const x = lmDraft(state.lm.drips.find(y => y.id === d.lmDd)); x[d.k] = d.k === 'spa_id' ? e.target.value : +e.target.value; return; }

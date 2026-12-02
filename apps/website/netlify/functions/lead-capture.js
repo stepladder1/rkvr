@@ -12,6 +12,7 @@ exports.handler = async event => {
   const lead = normalize(b);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lead.email)) return reply(event, 400, { error: 'Please enter a valid email address.' });
   if (!lead.source) lead.source = 'website';
+  if (b.page) lead.page = String(b.page).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 41);   // which landing page
   try {
     const r = await capture(lead);
     return reply(event, 200, { ok: true, member: r && r.status === 'member' });
