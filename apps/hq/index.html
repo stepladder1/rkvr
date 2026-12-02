@@ -373,7 +373,7 @@ tr.cat-row .cat-name { font: 800 17px/1 var(--font-display); text-transform: upp
 
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 600; font-size: 13px; z-index: 40; max-width: calc(100% - 32px); }
 
-.section[hidden] { display: none !important; }
+.section[hidden], .form-row[hidden] { display: none !important; }
 body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important; }
 .gate { min-height: 70vh; display: grid; place-items: center; padding: 24px 0; }
 .gate-card { width: min(420px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px; }
@@ -425,6 +425,8 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
 .vramp { width: 120px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, color-mix(in oklab, var(--vseq) 8%, var(--panel-2)), var(--vseq)); }
 .vtip { position: fixed; z-index: 60; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 12px; font-weight: 600; padding: 6px 9px; border-radius: 6px; max-width: 320px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 @media (max-width: 700px) { .vsvc-row { grid-template-columns: 96px 1fr 44px 34px; } }
+.tm-names { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding-bottom:12px; }
+  @media (max-width:560px) { .tm-names { grid-template-columns:1fr; } }
 </style>
 
 <header class="top">
@@ -1550,12 +1552,12 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
       const [people, spas, invites, staff] = await Promise.all([
         C.rest('profiles?select=id,full_name,email,role&role=in.(super_admin,hq_admin,operator)&order=email'),
         C.rest('spas?select=id,name,slug,operator_id,status&order=name'),
-        C.rest('team_invites?select=email,role,spa_id,spa_ids,created_at&accepted_at=is.null&order=created_at.desc'),
+        C.rest('team_invites?select=email,first_name,last_name,role,spa_id,spa_ids,created_at&accepted_at=is.null&order=created_at.desc'),
         C.rest('hq_staff_spas?select=profile_id,spa_id')
       ]);
       state.team = { people: people || [], spas: spas || [], invites: invites || [], staff: staff || [], error: null };
     } catch (e) {
-      state.team = { people: [], spas: [], invites: [], staff: [], error: e.status === 404 || /team_invites|hq_staff_spas|spa_ids/.test(e.message) ? 'setup' : e.message };
+      state.team = { people: [], spas: [], invites: [], staff: [], error: e.status === 404 || /team_invites|hq_staff_spas|spa_ids|first_name|last_name/.test(e.message) ? 'setup' : e.message };
     }
     if (state.tab === 'team') render();
   }
@@ -1566,7 +1568,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
     if (!isSuper()) return top + `<section class="panel"><div class="empty">Only Super Admins can manage the team.</div></section>`;
     const t = state.team;
     if (!t) { loadTeam(); return top + `<section class="panel"><div class="empty">Loading the team…</div></section>`; }
-    if (t.error === 'setup') return top + `<div class="banner banner-warn"><span><b>One setup step left.</b> Run the roles update (20261118000010_roles.sql) in the Supabase SQL Editor, then reload this page.</span></div>`;
+    if (t.error === 'setup') return top + `<div class="banner banner-warn"><span><b>One setup step left.</b> Run the latest team update (20261202000017_invite_names.sql, after 20261118000010_roles.sql if you haven’t run that one) in the Supabase SQL Editor, then reload this page.</span></div>`;
     const spaName = id => { const x = t.spas.find(p => p.id === id); return x ? x.name : '—'; };
     const meId = C.profile.id;
     const spaChecks = (name, chosen) => `<div class="spa-checks">${t.spas.map(x => `<label class="chk"><input type="checkbox" name="${name}" value="${esc(x.id)}" ${chosen.includes(x.id) ? 'checked' : ''}> ${esc(x.name)}${x.status !== 'open' ? ' <span class="cell-sub">(' + esc(x.status.replace('_', ' ')) + ')</span>' : ''}</label>`).join('')}</div>`;
@@ -1582,15 +1584,17 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
           : esc(covers) + (p.role === 'hq_admin' ? ` <button class="linkish" type="button" data-team-edit="${esc(p.id)}">Change</button>` : '')}</td>
         <td>${statusChip('Active')}</td>
         <td class="num">${mine ? '' : `<button class="btn btn-sm" type="button" data-team-remove="${esc(p.id)}" data-email="${esc(p.email || '')}">Remove</button>`}</td></tr>`;
-    }).concat(t.invites.map(i => `<tr><td class="cell-main">${esc(i.email)}<div class="cell-sub">Invited ${relTime(Date.parse(i.created_at))}</div></td>
+    }).concat(t.invites.map(i => { const nm = [i.first_name, i.last_name].filter(Boolean).join(' '); return `<tr><td class="cell-main">${esc(nm || i.email)}<div class="cell-sub">${nm ? esc(i.email) + ' · ' : ''}Invited ${relTime(Date.parse(i.created_at))}</div></td>
         <td>${ROLE_NAME[i.role] || esc(i.role)}</td><td>${i.role === 'operator' ? esc(spaName(i.spa_id)) : i.role === 'super_admin' ? 'All locations' : esc((i.spa_ids || []).map(spaName).join(', ') || 'No locations yet')}</td><td><span class="st st-warn">Invite sent</span></td>
-        <td class="num"><button class="btn btn-sm" type="button" data-team-resend="${esc(i.email)}">Resend link</button> <button class="btn btn-sm" type="button" data-team-cancel="${esc(i.email)}">Cancel</button></td></tr>`)).join('');
+        <td class="num"><button class="btn btn-sm" type="button" data-team-resend="${esc(i.email)}">Resend link</button> <button class="btn btn-sm" type="button" data-team-cancel="${esc(i.email)}">Cancel</button></td></tr>`; })).join('');
     const spaOpts = t.spas.map(x => `<option value="${esc(x.id)}">${esc(x.name)}${x.status && x.status !== 'open' ? ' (coming soon)' : ''}${x.operator_id ? ' · has an operator' : ''}</option>`).join('');
     const role = state.teamRole || 'hq_admin';
     return top + `
       <div class="grid cols-2">
         <section class="panel"><div class="panel-head"><h2>Add someone</h2></div>
           <form id="team-form">
+            <div class="tm-names fr-grid"><div class="form-row"><label for="tm-first">First name</label><input class="input" id="tm-first" type="text" autocomplete="off" required></div>
+            <div class="form-row"><label for="tm-last">Last name</label><input class="input" id="tm-last" type="text" autocomplete="off" required></div></div>
             <div class="form-row"><label for="tm-email">Email</label><input class="input" id="tm-email" type="email" autocomplete="off" required></div>
             <div class="form-row"><label for="tm-role">Role</label><select class="input" id="tm-role">
               <option value="hq_admin" ${role === 'hq_admin' ? 'selected' : ''}>HQ Staff: their locations only</option>
@@ -1615,10 +1619,10 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   }
   const PRO_URL = 'https://rkvrpro.netlify.app/';
   const teamRedirect = role => role === 'operator' ? PRO_URL : location.origin + location.pathname;
-  async function teamInvite(email, role, spaId, spaIds) {
+  async function teamInvite(email, role, spaId, spaIds, first, last) {
     const C = window.RKVR_CLOUD;
     await C.rest('team_invites', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal',
-      body: { email, role, spa_id: role === 'operator' ? spaId : null, spa_ids: role === 'hq_admin' ? spaIds : [], invited_by: C.profile.id, accepted_at: null, created_at: new Date().toISOString() } });
+      body: { email, first_name: first || null, last_name: last || null, role, spa_id: role === 'operator' ? spaId : null, spa_ids: role === 'hq_admin' ? spaIds : [], invited_by: C.profile.id, accepted_at: null, created_at: new Date().toISOString() } });
     await C.sendLink(email, teamRedirect(role));
   }
 
@@ -3188,12 +3192,13 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
     }
     if (e.target.id === 'team-form') {
       e.preventDefault();
+      const first = ($('#tm-first').value || '').trim(), last = ($('#tm-last').value || '').trim();
       const email = ($('#tm-email').value || '').trim().toLowerCase(), role = $('#tm-role').value, spa = $('#tm-spa') && $('#tm-spa').value;
       const spaIds = Array.from(document.querySelectorAll('input[name="tm-loc"]:checked')).map(x => x.value);
       if (role === 'operator' && !spa) { toast('Pick a spa for this operator.'); return; }
       if (role === 'hq_admin' && !spaIds.length) { toast('Tick at least one location for HQ Staff.'); return; }
       const b = e.target.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'Sending…';
-      try { await teamInvite(email, role, spa, spaIds); toast('Invite sent to ' + email); state.teamRole = role; await loadTeam(); }
+      try { await teamInvite(email, role, spa, spaIds, first, last); toast('Invite sent to ' + (first ? first + ' ' + last : email)); state.teamRole = role; await loadTeam(); }
       catch (err) { toast(/rate|seconds/i.test(err.message) ? 'Too many emails just now. Wait a minute and try again.' : err.message); b.disabled = false; b.textContent = 'Send invite'; }
       return;
     }
