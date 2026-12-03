@@ -1,8 +1,8 @@
 // Nurture emails: render a template with a lead's details, and send it through Resend. Server only.
 // Netlify → rkvr → Project configuration → Environment variables:
 //   RESEND_API_KEY   re_… (secret)
-//   EMAIL_FROM       e.g.  RKVR <hello@rkvr-wellness.com>   (an address on the domain verified in Resend)
-//   EMAIL_REPLY_TO   optional, where replies go (e.g. hello@rkvr-wellness.com)
+//   EMAIL_FROM       sender name and address, on the domain verified in Resend
+//   EMAIL_REPLY_TO   optional, the inbox where replies go
 //   SITE_URL         optional, the public website the email buttons go to (default: the new RKVR site)
 const env = k => (process.env[k] || '').trim();
 const SITE = () => (env('SITE_URL') || 'https://rkvr-full-scroll.netlify.app').replace(/\/$/, '');

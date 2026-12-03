@@ -3,6 +3,10 @@
 [build]
   publish = "apps/website"
 
+# The sender and reply-to email addresses are not secrets: don't block deploys when they appear in the site
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "EMAIL_FROM,EMAIL_REPLY_TO"
+
 # Server code for Stripe (secrets live in Netlify environment variables, never in the repo)
 [functions]
   directory = "apps/website/netlify/functions"
