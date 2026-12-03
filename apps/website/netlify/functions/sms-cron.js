@@ -3,6 +3,7 @@
 //   staff    – the location's operator hears about the new booking
 //   reminder – the day before a visit, between 9 AM and 8:59 PM spa time
 //   welcome  – a new member (joined in the last 2 days)
+//   referral – a Phenix tenant's new referral code (made in the last 6 hours)
 // Each row is claimed (marker set) before its text goes out, so a text is never sent twice.
 // With texting switched off in HQ, or Twilio not set up, due rows are marked handled and nothing is sent.
 const { db } = require('../lib/shared');
@@ -39,7 +40,7 @@ const BOOKING = 'id,starts_at,created_at,spa_id,client_id,client:client_id(full_
 exports.handler = async () => {
   const now = Date.now();
   const live = sms.configured() && await sms.switchedOn().catch(() => false);
-  const done = { confirm: 0, staff: 0, reminder: 0, welcome: 0, live };
+  const done = { confirm: 0, staff: 0, reminder: 0, welcome: 0, referral: 0, live };
   const go = async (kind, args) => { if (live) { await sms.send(Object.assign({ kind }, args)); done[kind]++; } };
 
   try {
@@ -88,10 +89,25 @@ exports.handler = async () => {
       await go('welcome', { to: c.phone, spa_id: m.home_spa_id, profile_id: m.client_id,
         body: `Welcome to RKVR Unlimited${hi ? ', ' + hi : ''}! Book and check in from the app: ${APP}${m.spa && m.spa.name ? ' See you at RKVR ' + m.spa.name + '.' : ''}${STOP}` });
     }
+
+    // 5. Referral codes for Phenix tenants (asked for at the spa, so sent whatever their client opt-in says).
+    //    Bonus amounts come from HQ → Controls.
+    const codes = await db('referral_codes?select=id,code,tenant_name,phone,spa_id,spa:spa_id(name)&status=eq.active&code_sms_at=is.null&created_at=gte.' + iso(now - 6 * 3600e3) + '&limit=50');
+    if (codes && codes.length) {
+      const st = ((await db('hq_docs?select=data&path=eq.config/settings').catch(() => null)) || [])[0];
+      const cfg = (st && st.data) || {};
+      const join = Number(cfg.refJoin) >= 0 ? Number(cfg.refJoin) : 50, m3 = Number(cfg.refMonth3) >= 0 ? Number(cfg.refMonth3) : 50;
+      for (const r of codes) {
+        if (!await claim('referral_codes', r.id, 'code_sms_at')) continue;
+        const hi = first(r.tenant_name), where = r.spa && r.spa.name ? 'RKVR ' + r.spa.name : 'RKVR';
+        await go('referral', { to: r.phone, spa_id: r.spa_id,
+          body: `${where}: ${hi ? hi + ', y' : 'Y'}our referral code is ${r.code}. Share it with clients and friends: they get a free recovery session, and you earn $${join} when they join RKVR and $${m3} more at their 3rd month.${STOP}` });
+      }
+    }
   } catch (e) {
     console.error('[sms-cron]', e.message);
     return { statusCode: 500, body: e.message };
   }
-  if (done.confirm + done.staff + done.reminder + done.welcome) console.log('[sms-cron] sent', JSON.stringify(done));
+  if (done.confirm + done.staff + done.reminder + done.welcome + done.referral) console.log('[sms-cron] sent', JSON.stringify(done));
   return { statusCode: 200, body: JSON.stringify(done) };
 };

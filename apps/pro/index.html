@@ -113,7 +113,8 @@ main { flex: 1; padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 96px)
     gate: 'loading', gateMsg: '', gateBad: false,
     tab: 'today', spas: [], spa: null, svcs: [], visits: [], bookings: [], people: {}, allVisits: [],
     weekDay: 0, q: '', sheet: null, busy: false, offline: false,
-    wi: { sel: [], pay: 'alacarte', name: '', phone: '' }
+    wi: { sel: [], pay: 'alacarte', name: '', phone: '' },
+    ref: {}, codes: []
   };
   let pollT, toastT;
   const $ = s => document.querySelector(s);
@@ -155,7 +156,7 @@ main { flex: 1; padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 96px)
   async function loadSpa() {
     const id = S.spa.id;
     S.svcs = await C.rest('services?select=id,name,category,minutes,price_cents,member_included,sort&active=is.true&spa_id=eq.' + id + '&order=sort') || [];
-    await Promise.all([refreshToday(), loadWeek(), loadClients()]);
+    await Promise.all([refreshToday(), loadWeek(), loadClients(), loadCodes()]);
   }
   async function refreshToday() {
     try { const d = await C.rpc('desk_today', { spa_slug: S.spa.slug }); S.visits = (d && d.visits) || []; S.offline = false; }
@@ -171,6 +172,11 @@ main { flex: 1; padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 96px)
     const filt = ids.length ? 'or=(home_spa_id.eq.' + S.spa.id + ',id.in.(' + ids.join(',') + '))' : 'home_spa_id=eq.' + S.spa.id;
     const rows = await C.rest('profiles?select=id,full_name,email,phone,role,waiver_signed_at,created_at,memberships(status,rate_cents,is_founding,started_at)&' + filt) || [];
     S.people = {}; rows.filter(p => p.role === 'client').forEach(p => { S.people[p.id] = p; });
+  }
+  // Referral codes made at this spa (none until the referral_codes table exists)
+  async function loadCodes() {
+    try { S.codes = await C.rest('referral_codes?select=code,tenant_name,business,suite,phone,source,created_at&status=eq.active&spa_id=eq.' + S.spa.id + '&order=created_at.desc&limit=100') || []; }
+    catch (e) { S.codes = []; }
   }
   async function tick() {
     if (!S.spa || S.busy || document.hidden) return;
@@ -241,7 +247,7 @@ main { flex: 1; padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 96px)
     return `${S.offline ? '<div class="offline" role="status">Can’t reach RKVR. Retrying…</div>' : ''}<div class="app"><header class="top">${LOGO}<span class="protag">PRO</span>${spaPick}</header><main>${body}</main></div>
       ${S.tab === 'today' ? `<button class="fab" data-a="walkin"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Walk-in</button>` : ''}
       <div class="bar"><nav aria-label="Main">${TABS.map(([id, n]) => `<button data-tab="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${ICON[id]}${n}</button>`).join('')}</nav></div>
-      ${S.sheet ? `<div class="scrim" data-a="close"><div class="sheet" role="dialog" aria-modal="true" data-stop="1">${S.sheet.type === 'visit' ? sheetVisit() : S.sheet.type === 'walkin' ? sheetWalkin() : sheetClient()}</div></div>` : ''}`;
+      ${S.sheet ? `<div class="scrim" data-a="close"><div class="sheet" role="dialog" aria-modal="true" data-stop="1">${S.sheet.type === 'visit' ? sheetVisit() : S.sheet.type === 'walkin' ? sheetWalkin() : S.sheet.type === 'refer' ? sheetRefer() : sheetClient()}</div></div>` : ''}`;
   }
   function vToday() {
     const all = S.visits, count = k => all.filter(v => v.status === k).length;
@@ -328,11 +334,39 @@ main { flex: 1; padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 96px)
     const u = C.profile || {};
     return `<h1 class="h1">More</h1>
       <div class="card" style="gap:0"><div class="kv"><span class="muted">Signed in as</span><b>${esc(u.full_name || u.email || '')}</b></div><div class="kv"><span class="muted">Role</span><b>${u.role === 'super_admin' ? 'RKVR Super Admin' : u.role === 'hq_admin' ? 'RKVR Wellness HQ Staff' : 'Spa operator'}</b></div><div class="kv"><span class="muted">Spa</span><b>${esc(S.spa.name)}</b></div></div>
+      <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="h2">Referral codes</h2><span class="muted small">${S.codes.length} at this spa</span></div>
+        <p class="muted small" style="line-height:1.45">For Phenix salon tenants. Their clients get a free session; they earn a bonus when someone joins. The code is texted to them.</p>
+        <button class="btn pri big" data-a="refer">New referral code</button>
+        ${S.codes.length ? `<label class="field"><span hidden>Find a code</span><input id="codeQ" type="search" placeholder="Find by name, code or phone" value="${esc(S.codeQ || '')}" autocomplete="off"></label><div id="codeList">${codeRows()}</div>` : ''}</div>
       <a class="btn big" href="https://rkvrcheckin.netlify.app" target="_blank" rel="noopener">Open the front-desk Check-In</a>
       <button class="btn big" data-a="reload">Refresh everything</button>
       <div class="note">Coming next to RKVR Pro: payouts, rent, supply orders and messages to clients.</div>
       <button class="btn big" data-a="signOut">Sign out</button>`;
   }
+
+  function codeRows() {
+    const q = (S.codeQ || '').trim().toLowerCase(), qd = q.replace(/\D/g, '');
+    const list = S.codes.filter(r => !q || r.tenant_name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q) || (qd.length >= 3 && r.phone.includes(qd)));
+    return list.slice(0, 12).map(r => `<div class="kv"><span style="min-width:0"><b>${esc(r.tenant_name)}</b><br><span class="muted small">${esc([r.business, r.suite ? 'Suite ' + r.suite : '', fmtPhone(r.phone)].filter(Boolean).join(' · '))}</span></span><b style="font-family:var(--display);font-size:20px;letter-spacing:.06em;white-space:nowrap">${esc(r.code)}</b></div>`).join('')
+      || '<p class="muted small">No codes match.</p>';
+  }
+  function sheetRefer() {
+    const R = S.ref;
+    if (R.result) return `<div><span class="eyebrow">${R.result.existing ? 'Already has a code' : 'New referral code'}</span><h2 class="h1" style="font-size:34px;margin-top:4px">${esc(R.result.name)}</h2></div>
+      <div class="card" style="align-items:center;text-align:center;padding:22px 16px"><span class="muted small">Their code</span><b style="font-family:var(--display);font-size:56px;line-height:1;letter-spacing:.06em">${esc(R.result.code)}</b></div>
+      <p class="muted small" style="line-height:1.45">${R.result.existing ? 'This mobile number already has a code, so it’s the same one as before.' : 'It’s being texted to ' + esc(fmtPhone(R.phone)) + ' now.'} Clients give this code at the front desk to get their free session.</p>
+      <button class="btn pri big" data-a="referAgain">Make another code</button><button class="btn big" data-a="close">Done</button>`;
+    const ok = R.name && R.name.trim().split(/\s+/).length > 1 && String(R.phone || '').replace(/\D/g, '').length >= 10;
+    return `<div style="display:flex;justify-content:space-between;align-items:baseline"><div><span class="eyebrow">Phenix salon tenant</span><h2 class="h1" style="font-size:34px">New referral code</h2></div><button class="link" data-a="close">Cancel</button></div>
+      ${R.err ? `<div class="warn"><span class="small">${esc(R.err)}</span></div>` : ''}
+      <label class="field">First and last name<input id="rName" value="${esc(R.name || '')}" autocomplete="off" placeholder="Jordan Alvarez"></label>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px"><label class="field">Phenix suite<input id="rSuite" value="${esc(R.suite || '')}" inputmode="numeric" autocomplete="off" placeholder="112"></label>
+        <label class="field">What they do<input id="rBiz" value="${esc(R.biz || '')}" autocomplete="off" placeholder="Hair, lashes…"></label></div>
+      <label class="field">Mobile<input id="rPhone" type="tel" value="${esc(R.phone || '')}" autocomplete="off" placeholder="(619) 555-0142"></label>
+      <p class="muted small">We text the code to this number. If it already has a code, you’ll see that one instead.</p>
+      <button class="btn pri big" data-a="referGo" ${ok && !R.busy ? '' : 'disabled'}>${R.busy ? 'Making the code…' : 'Make the code and text it'}</button>`;
+  }
+  function updateReferBtn() { const R = S.ref, b = document.querySelector('[data-a="referGo"]'); if (b) b.disabled = !(R.name && R.name.trim().split(/\s+/).length > 1 && String(R.phone || '').replace(/\D/g, '').length >= 10 && !R.busy); }
 
   // Stripe's secure page opens on this phone for the client to enter their card; it comes back here after
   async function toStripe(fn, args, el) {
@@ -382,7 +416,18 @@ main { flex: 1; padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 96px)
       if (!vid) { vid = await act(() => C.rpc('desk_check_in', { p_booking: v.booking_id, p_source: 'desk' })); if (typeof vid !== 'string') return; }
       await toStripe('visit-checkout', { visit_id: vid }, el);
     },
-    wday: i => { S.weekDay = +i; render(); }
+    wday: i => { S.weekDay = +i; render(); },
+    refer: () => { S.ref = {}; S.sheet = { type: 'refer' }; render(); },
+    referAgain: () => A.refer(),
+    referGo: async () => {
+      const R = S.ref; if (R.busy) return;
+      R.busy = true; R.err = ''; render();
+      try {
+        R.result = await C.rpc('referral_code_get', { spa_slug: S.spa.slug, p_name: R.name.trim(), p_phone: R.phone, p_suite: R.suite || null, p_business: R.biz || null, p_email: null, p_source: 'pro' });
+        await loadCodes();
+      } catch (e) { R.err = e.message || 'Something went wrong. Try again.'; }
+      R.busy = false; render();
+    }
   };
   document.addEventListener('click', e => {
     const tab = e.target.closest('[data-tab]');
@@ -396,6 +441,11 @@ main { flex: 1; padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 96px)
     if (e.target.id === 'wiName') S.wi.name = e.target.value;
     if (e.target.id === 'wiPhone') S.wi.phone = e.target.value;
     if (e.target.id === 'wiEmail') S.wi.email = e.target.value.trim();
+    if (e.target.id === 'rName') { S.ref.name = e.target.value; updateReferBtn(); }
+    if (e.target.id === 'rPhone') { S.ref.phone = e.target.value; updateReferBtn(); }
+    if (e.target.id === 'rSuite') S.ref.suite = e.target.value;
+    if (e.target.id === 'rBiz') S.ref.biz = e.target.value;
+    if (e.target.id === 'codeQ') { S.codeQ = e.target.value; const l = $('#codeList'); if (l) l.innerHTML = codeRows(); }
   });
   document.addEventListener('change', async e => {
     if (e.target.id === 'spaSel') {
