@@ -152,7 +152,7 @@ h1, h2, p { margin: 0; }
   const ROOM = { cryo: 'Cryo Chamber', red: 'Red Light Bed', comp: 'Compression', chair: 'Massage Chair', iv: 'IV Lounge', wl: 'Consult Room', tw: 'Consult Room' };
 
   /* ---------------- state ---------------- */
-  const freshClient = () => ({ step: 'start', path: null, digits: '', err: '', agree: false, signed: false, sel: [], pay: 'alacarte', found: null, name: '', phone: '', email: '', busy: false, visitId: null, due: 0, paidOnline: false, joinedOnline: false });
+  const freshClient = () => ({ step: 'start', path: null, digits: '', err: '', agree: false, signed: false, sel: [], pay: 'alacarte', found: null, name: '', phone: '', email: '', busy: false, visitId: null, due: 0, paidOnline: false, joinedOnline: false, rSuite: '', rBiz: '', code: null, codeExisting: false });
   const S = {
     gate: 'loading', gateMsg: '', gateBad: false,
     mode: 'pro', pin: null, pinMode: 'check', pinNext: null,
@@ -417,13 +417,14 @@ h1, h2, p { margin: 0; }
     if (c.path === 'booking') o = c.found && !c.found.waiver ? [['phone', 'Find booking'], ['confirm', 'Confirm'], ['details', 'Waiver'], ['done', 'Done']] : [['phone', 'Find booking'], ['confirm', 'Confirm'], ['done', 'Done']];
     else if (c.path === 'walkin') o = c.pay === 'member' ? [['services', 'Services'], ['pay', 'Pay'], ['phone', 'Member'], ['done', 'Done']] : c.pay === 'join' ? [['services', 'Services'], ['pay', 'Pay'], ['details', 'Details'], ['card', 'Join'], ['done', 'Done']] : [['services', 'Services'], ['pay', 'Pay'], ['details', 'Details'], ['card', 'Payment'], ['done', 'Done']];
     else if (c.path === 'join') o = [['join', 'Membership'], ['joinform', 'Details'], ['done', 'Done']];
+    else if (c.path === 'refer') o = [['refer', 'Your details'], ['done', 'Your code']];
     if (c.path === 'booking' && c.step === 'card') o = o.slice(0, -1).concat([['card', 'Payment'], ['done', 'Done']]);
     const idx = o.map(x => x[0]).indexOf(c.step);
     return o.map((x, i) => `<li class="${i === idx ? 'on' : i < idx ? 'done' : ''}">${i + 1} · ${x[1]}</li>`).join('');
   }
   function renderClient() {
     const c = S.c;
-    const body = { start: cStart, phone: cPhone, confirm: cConfirm, services: cServices, pay: cPay, details: cDetails, done: cDone, join: cJoin, joinform: cJoinForm, card: cCard }[c.step]();
+    const body = { start: cStart, phone: cPhone, confirm: cConfirm, services: cServices, pay: cPay, details: cDetails, done: cDone, join: cJoin, joinform: cJoinForm, card: cCard, refer: cRefer }[c.step]();
     return `<div class="client">
       <div class="ctop">${LOGO}<ol class="steps" aria-label="Check-in steps">${stepsFor(c)}</ol>
         <button class="btn" data-a="toPro" aria-label="Back to Pro view, staff PIN required" style="color:var(--muted)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Pro</button></div>
@@ -443,6 +444,7 @@ h1, h2, p { margin: 0; }
         <button class="tile hot" data-a="cBooking"><span class="disp">I have a booking</span><span style="font-size:18px;font-weight:600">Check in with your mobile number</span></button>
         <button class="tile" data-a="cWalk"><span class="disp">Walk in</span><span class="muted" style="font-size:18px">Pick your services. Use your membership or pay à la carte.</span></button>
         <button class="band" data-a="cJoin"><span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:17px">Join RKVR · unlimited for ${money(MONTHLY())}/mo</b><span class="muted" style="font-size:14px">Founding rate ends ${CUTOFF()}</span></span><b style="color:var(--ice);white-space:nowrap">See how →</b></button>
+        <button class="band" data-a="cRefer" style="border-color:var(--line2);background:transparent"><span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:17px">Phenix tenant? Get your referral code</b><span class="muted" style="font-size:14px">Your clients get a free session. You earn a bonus when they join.</span></span><b style="color:var(--accentText);white-space:nowrap">Get my code →</b></button>
       </div></div>`;
   function cPhone() {
     const c = S.c, mode = c.path === 'walkin' ? 'member' : 'booking';
@@ -516,6 +518,19 @@ h1, h2, p { margin: 0; }
         <label class="field">Mobile<input id="jPhone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(c.phone)}"></label>
         <button class="cta" data-a="cJoinPay" data-label="Continue to secure payment">Continue to secure payment</button><button class="link" style="font-size:16px" data-a="cJoinBack">Back</button></div></div>`;
   }
+  function cRefer() {
+    const c = S.c, ok = c.name.trim().split(/\s+/).length > 1 && c.phone.replace(/\D/g, '').length >= 10 && !c.busy;
+    return `<div class="two">
+      <div class="col mid"><span class="eyebrow">For Phenix salon tenants</span><h1 class="h1">Get your referral code</h1><p class="lede">Hand your code to clients and friends. They get a free recovery session at RKVR, and you earn a bonus when they join. We’ll text the code to you.</p>${c.err ? `<div class="err" role="alert">${esc(c.err)}</div>` : ''}</div>
+      <div class="col mid" style="gap:14px">
+        <label class="field">First and last name<input id="rName" type="text" autocomplete="name" value="${esc(c.name)}"></label>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:14px">
+          <label class="field">Phenix suite<input id="rSuite" type="text" inputmode="numeric" autocomplete="off" placeholder="112" value="${esc(c.rSuite)}"></label>
+          <label class="field">What you do<input id="rBiz" type="text" autocomplete="off" placeholder="Hair, lashes, nails…" value="${esc(c.rBiz)}"></label></div>
+        <label class="field">Mobile<input id="rPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(619) 555-0100" value="${esc(c.phone)}"></label>
+        <button class="cta" data-a="cReferGo" ${ok ? '' : 'disabled'}>${c.busy ? 'Making your code…' : 'Get my code'}</button><button class="link" style="font-size:16px" data-a="cReset">Back</button></div></div>`;
+  }
+  function updateReferBtn() { const c = S.c, b = document.querySelector('[data-a="cReferGo"]'); if (b) b.disabled = !(c.name.trim().split(/\s+/).length > 1 && c.phone.replace(/\D/g, '').length >= 10 && !c.busy); }
   function cCard() {
     const c = S.c;
     const its = c.path === 'walkin' ? asItems(c.sel) : items(c.found || {});
@@ -531,6 +546,13 @@ h1, h2, p { margin: 0; }
   function cDone() {
     const c = S.c;
     const back = `<button class="ghost" style="padding:0 48px;height:64px" data-a="cReset">Done. Turn back to the desk</button>`;
+    if (c.path === 'refer') {
+      const ph = c.phone.replace(/\D/g, '').slice(-10);
+      return `<div class="done">${TICK}<span class="eyebrow">${c.codeExisting ? 'Your referral code' : 'Your new referral code'}</span>
+        <h1 class="disp" style="font-size:120px;line-height:.9;letter-spacing:.06em">${esc(c.code)}</h1>
+        <p style="color:var(--soft);font-size:23px;max-width:720px;line-height:1.45">${c.codeExisting ? 'You already have a code, so it’s the same one as before.' : 'We’re texting it to ' + fmtPhone(ph) + ' now.'} Share it with clients and friends: they get a free recovery session at RKVR, and you earn a bonus when they join.</p>
+        <p class="muted" style="font-size:17px">Want printed cards with your code? Ask the front desk.</p>${back}</div>`;
+    }
     if (c.path === 'join' && c.joinedOnline) {
       return `<div class="done">${TICK}<h1 class="disp" style="font-size:88px;line-height:.9">Welcome to RKVR.</h1>
         <p style="color:var(--soft);font-size:23px;max-width:680px;line-height:1.45">You’re an RKVR Unlimited member. Get the RKVR app to book and check in from your phone: sign in with the email you just used.</p>
@@ -710,6 +732,15 @@ h1, h2, p { margin: 0; }
     cPayDesk: () => goC('done'),
     cBack: () => { const c = S.c; goC(c.path === 'walkin' ? 'pay' : 'start'); },
     cReset: () => { S.c = freshClient(); render(); },
+    cRefer: () => { S.c = Object.assign(freshClient(), { path: 'refer', step: 'refer' }); render(); },
+    cReferGo: async () => {
+      const c = S.c; if (c.busy) return;
+      c.busy = true; c.err = ''; render();
+      try {
+        const r = await C.rpc('referral_code_get', { spa_slug: S.spa.slug, p_name: c.name.trim(), p_phone: c.phone, p_suite: c.rSuite || null, p_business: c.rBiz || null, p_email: null, p_source: 'kiosk' });
+        c.busy = false; goC('done', { code: r.code, codeExisting: !!r.existing });
+      } catch (e) { c.busy = false; c.err = e.message || 'Something went wrong. Try again, or ask the front desk.'; render(); }
+    },
     cFind: async () => {
       const c = S.c, d = c.digits;
       if (c.path === 'booking') {
@@ -779,6 +810,10 @@ h1, h2, p { margin: 0; }
     else if (id === 'jName') S.c.name = e.target.value;
     else if (id === 'jEmail') S.c.email = e.target.value.trim();
     else if (id === 'jPhone') S.c.phone = e.target.value;
+    else if (id === 'rName') { S.c.name = e.target.value; updateReferBtn(); }
+    else if (id === 'rPhone') { S.c.phone = e.target.value; updateReferBtn(); }
+    else if (id === 'rSuite') S.c.rSuite = e.target.value;
+    else if (id === 'rBiz') S.c.rBiz = e.target.value;
   });
   document.addEventListener('change', e => {
     if (e.target.id === 'dAgree') { S.c.agree = e.target.checked; updateDetailsBtn(); }
