@@ -808,7 +808,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
         C.rest('spas?select=id,slug,name,market,phenix_suites,suite_count,status,bookings_paused,rent_cycle,created_at,operator:operator_id(full_name,email)&order=name'),
         C.rest('memberships?select=id,client_id,status,rate_cents,is_founding,home_spa_id,started_at,canceled_at,created_at'),
         C.rest('visits?select=id,spa_id,day,status,pay,amount_cents,paid_at,client_id,guest_name,service_ids,booking_id,checked_in_at,done_at,source&day=gte.' + since + '&order=checked_in_at.desc&limit=20000'),
-        C.rest('profiles?select=id,full_name,email,home_spa_id,created_at&role=eq.client&limit=20000'),
+        C.rest('profiles?select=id,full_name,email,phone,home_spa_id,created_at&role=eq.client&limit=20000'),
         C.rest('invoices?select=id,spa_id,number,cycle,due_date,total_cents,status,paid_method,paid_at,period_start&order=period_start.desc'),
         C.rest('service_requests?select=*&order=created_at.desc&limit=300'),
         C.rest('request_messages?select=*&order=created_at&limit=2000'),
@@ -931,6 +931,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
       LIVE.monthLabel = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
       LIVE.raw = { visits, mems, svcById, itemsOf, isMem };   // for the Visits analytics on the Overview
       LIVE.on = true; LIVE.at = new Date(); LIVE.err = null;
+      LIVE.refBase = { mems, clients }; await loadRefs();
       if (!SUITES.find(x => String(x.loc) === state.loc)) state.loc = 'all';
       renderLocSelect();
     } catch (e) {
@@ -996,7 +997,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   }
 
   function statusChip(s) {
-    const map = { Scheduled: 'st-ice', Paid: 'st-good', Unpaid: 'st-warn', Overdue: 'st-bad', Open: 'st-warn', 'In progress': 'st-ice', Done: 'st-good', Draft: 'st-off', Shipped: 'st-ice', Delivered: 'st-good', Live: 'st-good', Hidden: 'st-off', Paused: 'st-off', Active: 'st-good', 'In batch': 'st-warn', 'On hold': 'st-bad', 'Credit scheduled': 'st-ice', Pending: 'st-ice', Cancelled: 'st-off', 'Free trial': 'st-ice', Member: 'st-good', 'Trial ended': 'st-warn', 'Not started': 'st-off' };
+    const map = { Scheduled: 'st-ice', Paid: 'st-good', Unpaid: 'st-warn', Overdue: 'st-bad', Open: 'st-warn', 'In progress': 'st-ice', Done: 'st-good', Draft: 'st-off', Shipped: 'st-ice', Delivered: 'st-good', Live: 'st-good', Hidden: 'st-off', Paused: 'st-off', Active: 'st-good', 'In batch': 'st-warn', 'On hold': 'st-bad', 'Credit scheduled': 'st-ice', Pending: 'st-ice', Cancelled: 'st-off', 'Free trial': 'st-ice', Member: 'st-good', 'Trial ended': 'st-warn', 'Not started': 'st-off', 'Not a member': 'st-off' };
     return `<span class="st ${map[s] || 'st-off'}">${esc(s)}</span>`;
   }
 
@@ -1201,8 +1202,8 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
     if (flagOn('requests')) REQUESTS.filter(r => r.urgent && reqStatus(r) !== 'Done' && !reqUpdates(r).length && inLoc(suiteById(r.suite))).forEach(r => { const s = suiteById(r.suite); alerts.push({ cls: 'bad', t: `Urgent: ${r.what}`, d: `${r.id} · ${suiteLabel(s)} · filed ${r.age} hrs ago`, act: '<button class="btn" data-goto="requests">Open</button>' }); });
     if (flagOn('rent') && m.unpaid.length) alerts.push({ cls: 'warn', t: `${m.unpaid.length} rent invoice${m.unpaid.length > 1 ? 's' : ''} due this week`, d: m.unpaid.map(suiteLabel).join(', '), act: '<button class="btn" data-goto="payments">View</button>' });
 
-    // Referral highlights use sample data, so they stay off the Overview when HQ shows live data
-    const RS = flagOn('referrals') && !isLive() ? refScope() : null;
+    // Referral highlights: sample data, or the RKVR database when HQ shows live data
+    const RS = flagOn('referrals') && (!isLive() || REFL.on) ? refScope() : null;
     let phxPct = 0, refN = 0;
     if (RS) {
       refN = RS.T.reduce((a, t) => a + t.joined - t.lost, 0);
@@ -1431,7 +1432,50 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
     REF_KEY = key;
     return (REF_CACHE = { tenants, bonuses, byId: Object.fromEntries(tenants.map(t => [t.id, t])) });
   }
+  /* Live referral data (RKVR database). Card scans and the tenant free trial aren't tracked yet:
+     live mode counts referrals and free sessions instead. */
+  const REFL = { on: false, T: [], B: [], byId: {} };
+  const REF_ST = { scheduled: 'Scheduled', credited: 'Paid', in_batch: 'In batch', on_hold: 'On hold', paid: 'Paid', void: 'Cancelled' };
+  async function loadRefs() {
+    const C = window.RKVR_CLOUD, base = LIVE.refBase; if (!C || !base) return;
+    try {
+      const [codes, refs, bons] = await Promise.all([
+        C.rest('referral_codes?select=id,code,tenant_name,business,suite,phone,spa_id,created_at&status=eq.active&order=created_at.desc&limit=5000'),
+        C.rest('referrals?select=id,code_id,spa_id,client_id,guest_name,phone,free_session,created_at,joined_at,month3_at&limit=20000'),
+        C.rest('referral_bonuses?select=id,referral_id,code_id,milestone,amount_cents,method,status,created_at,settled_at&order=created_at.desc&limit=20000')
+      ]);
+      const live = m => /active|past_due/.test(m.status);
+      const d10 = x => String(x || '').replace(/\D/g, '').slice(-10);
+      const byPhone = {}; base.clients.forEach(c => { const k = d10(c.phone); if (k.length === 10) byPhone[k] = c; });
+      const nameOf = {}; base.clients.forEach(c => { nameOf[c.id] = c.full_name || c.email; });
+      const isMember = id => base.mems.some(m => m.client_id === id && live(m));
+      const left = r => r.client_id && !isMember(r.client_id) && base.mems.some(m => m.client_id === r.client_id);
+      const T = codes.map(c => {
+        const mine = refs.filter(r => r.code_id === c.id), prof = byPhone[c.phone], mem = prof && isMember(prof.id);
+        return { id: c.id, name: c.tenant_name, trade: c.business || 'Salon pro', suite: c.suite || '—', spa: c.spa_id, code: c.code,
+          status: mem ? 'member' : 'none', trialEnd: '', scans: mine.length, sessions: mine.filter(r => r.free_session).length,
+          joined: mine.filter(r => r.joined_at).length, m3: mine.filter(r => r.month3_at).length,
+          lost: mine.filter(r => r.joined_at && !r.month3_at && left(r)).length, pay: mem ? 'credit' : 'cash' };
+      });
+      const byId = Object.fromEntries(T.map(t => [t.id, t]));
+      const refById = Object.fromEntries(refs.map(r => [r.id, r]));
+      const who = r => (r && (nameOf[r.client_id] || r.guest_name)) || 'Client';
+      const B = bons.map(b => ({ id: b.id, live: true, tenant: b.code_id, member: who(refById[b.referral_id]), milestone: b.milestone === 'month3' ? '3rd month' : 'Signed up',
+        when: shortDate(b.settled_at || b.created_at), status: REF_ST[b.status] || 'Pending', method: b.method, amount: b.amount_cents / 100 }));
+      refs.filter(r => r.joined_at && !r.month3_at && byId[r.code_id]).forEach(r => {
+        const t = byId[r.code_id], gone = left(r);
+        B.push({ id: 'p:' + r.id, tenant: r.code_id, member: who(r), milestone: '3rd month', when: gone ? 'Canceled before month 3' : 'After their 3rd charge',
+          status: gone ? 'Cancelled' : 'Pending', method: flagOn('refCredit') && t.pay === 'credit' ? 'credit' : 'cash', amount: state.settings.refMonth3 });
+      });
+      Object.assign(REFL, { on: true, T, B: B.filter(b => byId[b.tenant]), byId });
+    } catch (e) { REFL.on = false; console.warn('[RKVR Wellness HQ] referral data not available yet', e.message); }
+  }
+
   function refScope() {
+    if (isLive() && REFL.on) {
+      const T = REFL.T.filter(t => suiteById(t.spa) && inLoc(suiteById(t.spa))), ids = new Set(T.map(t => t.id));
+      return { T, B: REFL.B.filter(b => ids.has(b.tenant)), byId: REFL.byId };
+    }
     const d = refData(), st = state.settings;
     const T = d.tenants.filter(t => suiteById(t.spa) && inLoc(suiteById(t.spa)));
     const ids = new Set(T.map(t => t.id));
@@ -1445,6 +1489,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   }
 
   function renderReferrals() {
+    const L = isLive() && REFL.on;
     const st = state.settings, m = metrics(), R = refScope(), T = R.T, B = R.B;
     const by = s => T.filter(t => t.status === s).length;
     const trial = by('trial'), mem = by('member'), ended = by('ended');
@@ -1475,32 +1520,32 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
 
     const tf = state.refT || 'all', limT = state.refTLim || 15;
     const listT = T.filter(t => tf === 'all' || t.status === tf).sort((a, b) => b.joined - a.joined || b.scans - a.scans);
-    const tSub = t => t.status === 'trial' ? 'Ends ' + t.trialEnd : t.status === 'member' ? fmt(st.neighborRate) + ' a month · bonuses ' + (flagOn('refCredit') && t.pay === 'credit' ? 'as credit' : 'by transfer') : t.status === 'ended' ? 'Hasn’t joined yet' : 'Hasn’t started';
-    const tRows = listT.slice(0, limT).map(t => `<tr><td><div class="cell-main">${esc(t.name)}</div><div class="cell-sub">${esc(t.trade)} · Phenix suite ${t.suite}</div></td><td>${esc(suiteById(t.spa).studio)}</td><td>${statusChip(TSTAT[t.status])}<div class="cell-sub">${tSub(t)}</div></td><td><code>${t.code}</code></td><td class="num">${t.scans}</td><td class="num">${t.joined}</td></tr>`).join('');
+    const tSub = t => t.status === 'trial' ? 'Ends ' + t.trialEnd : t.status === 'member' ? fmt(st.neighborRate) + ' a month · bonuses ' + (flagOn('refCredit') && t.pay === 'credit' ? 'as credit' : 'by transfer') : t.status === 'ended' ? 'Hasn’t joined yet' : L ? 'Bonuses by transfer' : 'Hasn’t started';
+    const tRows = listT.slice(0, limT).map(t => `<tr><td><div class="cell-main">${esc(t.name)}</div><div class="cell-sub">${esc(t.trade)} · Phenix suite ${t.suite}</div></td><td>${esc(suiteById(t.spa).studio)}</td><td>${statusChip(L && t.status === 'none' ? 'Not a member' : TSTAT[t.status])}<div class="cell-sub">${tSub(t)}</div></td><td><code>${t.code}</code></td><td class="num">${t.scans}</td><td class="num">${t.joined}</td></tr>`).join('');
     const tChip = (v, label) => `<button aria-pressed="${tf === v}" data-ref-t="${v}">${label}</button>`;
 
-    return head('Referrals', 'Phenix salon tenants: their free trial, the clients they refer, and the bonuses RKVR owes them. Sample data.') + `
-      ${isLive() ? '<div class="banner banner-warn"><span><b>Sample numbers.</b> Referral codes, card scans and bonuses aren’t in the RKVR database yet, so this tab shows sample data even while HQ shows live data.</span></div>' : ''}
+    return head('Referrals', 'Phenix salon tenants: ' + (L ? 'their referral codes' : 'their free trial') + ', the clients they refer, and the bonuses RKVR owes them.' + (L ? '' : ' Sample data.')) + `
+      ${isLive() && !L ? '<div class="banner banner-warn"><span><b>Sample numbers.</b> HQ couldn’t load referral data from the RKVR database, so this tab shows sample data.</span></div>' : ''}
       <div class="kpis">
-        ${kpi('Phenix tenants', num(T.length), 'Salon pros in ' + m.S.length + (m.S.length === 1 ? ' building' : ' buildings'))}
-        ${kpi('On free trial', num(trial), st.trialDays + ' days · 10am to 3pm')}
-        ${kpi('Tenants joined', num(mem), conv + '% of finished trials · ' + fmt(st.neighborRate) + '/mo')}
-        ${kpi('Referred members', num(activeRef), num(scans) + ' cards scanned · ' + num(sessions) + ' free sessions')}
+        ${L ? kpi('Tenants with a code', num(T.length), 'Salon pros in ' + m.S.length + (m.S.length === 1 ? ' building' : ' buildings')) : kpi('Phenix tenants', num(T.length), 'Salon pros in ' + m.S.length + (m.S.length === 1 ? ' building' : ' buildings'))}
+        ${L ? kpi('Referrals', num(scans), num(sessions) + ' free sessions given') : kpi('On free trial', num(trial), st.trialDays + ' days · 10am to 3pm')}
+        ${L ? kpi('Tenants who are members', num(mem), T.length ? Math.round(mem / T.length * 100) + '% of tenants with a code' : 'No codes yet') : kpi('Tenants joined', num(mem), conv + '% of finished trials · ' + fmt(st.neighborRate) + '/mo')}
+        ${kpi('Referred members', num(activeRef), L ? num(joined) + ' joined · ' + num(m3) + ' reached month 3' : num(scans) + ' cards scanned · ' + num(sessions) + ' free sessions')}
         ${kpi('Payout batch', fmt(sum('In batch')), batch.length + ' transfers · ' + fmt(sum('Scheduled')) + ' as credit · ' + pendingN + ' pending')}
         ${kpi('Members from Phenix', share.toFixed(0) + '%', 'Target ' + target + '% · tenants plus their referrals', share < target)}
       </div>
       <section class="panel" style="margin-bottom:16px"><div class="panel-head"><h2>How a referral is tracked</h2><span class="note">${paidHow}</span></div>
         <div class="how">
-          <div><b>1. A card with their code</b>Each tenant hands out cards with their own code and QR. Scanning it books a free session with the code already attached.</div>
-          <div><b>2. The free session</b>No card? Staff pick the tenant under “Who referred you?” at check-in. If two codes are used, the first one counts.</div>
+          <div><b>1. A code of their own</b>Each tenant gets a code from the Check-in iPad or the spa manager, texted to them, to hand out to clients and friends.</div>
+          <div><b>2. The free session</b>A new client gives the code at check-in, on the iPad or to staff, and their first visit’s recovery services are free. One code per new client: not for members or the tenant’s own number.</div>
           <div><b>3. Bonuses fire on their own</b>${fmt(st.refJoin)} when the client’s first membership charge goes through, and ${fmt(st.refMonth3)} when their 3rd monthly charge does. Credit comes off the tenant’s next charge on its own; bank transfers wait for the weekly approval.</div>
         </div></section>
       <div class="grid cols-even">
         <section class="panel"><div class="panel-head"><h2>Tenants as members</h2><span class="note">Free trial, then ${fmt(st.neighborRate)} a month</span></div>
-          ${fn([['Phenix tenants', T.length], ['Started free trial', trial + mem + ended], ['Finished trial', mem + ended], ['Joined', mem]])}
-          <p class="cell-sub" style="margin-top:10px">${num(ended)} tenants finished their trial without joining. They’re the first people to follow up with.</p></section>
+          ${L ? fn([['Tenants with a code', T.length], ['RKVR members', mem]]) : fn([['Phenix tenants', T.length], ['Started free trial', trial + mem + ended], ['Finished trial', mem + ended], ['Joined', mem]])}
+          <p class="cell-sub" style="margin-top:10px">${L ? num(T.length - mem) + ' tenants with a code aren’t members yet. Bonuses for them go out by bank transfer.' : num(ended) + ' tenants finished their trial without joining. They’re the first people to follow up with.'}</p></section>
         <section class="panel"><div class="panel-head"><h2>Clients tenants referred</h2><span class="note">All time</span></div>
-          ${fn([['Cards scanned', scans], ['Free sessions', sessions], ['Became members', joined], ['Reached month 3', m3]])}
+          ${fn([[L ? 'Referred' : 'Cards scanned', scans], ['Free sessions', sessions], ['Became members', joined], ['Reached month 3', m3]])}
           <p class="cell-sub" style="margin-top:10px">${sessions ? Math.round(joined / sessions * 100) : 0}% of free sessions turned into a membership.</p></section>
       </div>
       <div class="grid cols-even" style="margin-top:16px">
@@ -1517,8 +1562,8 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
         ${bRows ? `<div class="tbl-wrap"><table><thead><tr><th>Tenant</th><th>Referred client</th><th>Milestone</th><th class="num">Bonus</th><th>Paid as</th><th>Status</th><th></th></tr></thead><tbody>${bRows}</tbody></table></div>` : '<div class="empty">Nothing here.</div>'}
         <div class="rec-foot"><span>Showing ${Math.min(limB, listB.length)} of ${num(listB.length)}. Pending means the client hasn’t reached month 3 yet. Cancelled means they left first, so no second bonus.</span>${listB.length > limB ? '<button class="linkish" data-ref-more="1">Show 15 more</button>' : ''}</div></section>
       <section class="panel" style="margin-top:16px"><div class="panel-head"><h2>All Phenix tenants</h2><span class="note">Each one’s referral code is printed on their cards</span></div>
-        <div class="cl-filters"><div class="chips" role="group" aria-label="Tenant status">${tChip('all', 'All')}${tChip('trial', 'Free trial')}${tChip('member', 'Members')}${tChip('ended', 'Trial ended')}${tChip('none', 'Not started')}</div></div>
-        ${tRows ? `<div class="tbl-wrap"><table><thead><tr><th>Tenant</th><th>Spa</th><th>Status</th><th>Code</th><th class="num">Cards scanned</th><th class="num">Members referred</th></tr></thead><tbody>${tRows}</tbody></table></div>` : '<div class="empty">No tenants match.</div>'}
+        <div class="cl-filters"><div class="chips" role="group" aria-label="Tenant status">${tChip('all', 'All')}${L ? '' : tChip('trial', 'Free trial')}${tChip('member', 'Members')}${L ? tChip('none', 'Not members') : tChip('ended', 'Trial ended') + tChip('none', 'Not started')}</div></div>
+        ${tRows ? `<div class="tbl-wrap"><table><thead><tr><th>Tenant</th><th>Spa</th><th>Status</th><th>Code</th><th class="num">${L ? 'Referred' : 'Cards scanned'}</th><th class="num">Members referred</th></tr></thead><tbody>${tRows}</tbody></table></div>` : '<div class="empty">No tenants match.</div>'}
         <div class="rec-foot"><span>Showing ${Math.min(limT, listT.length)} of ${num(listT.length)}</span>${listT.length > limT ? '<button class="linkish" data-ref-t-more="1">Show 15 more</button>' : ''}</div></section>`;
   }
 
@@ -3019,6 +3064,11 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   /* ---------------- referral bonus actions ---------------- */
   async function payRef(ids) {
     if (!canChange() || !ids.length) return;
+    if (isLive() && REFL.on) {
+      try { const n = await window.RKVR_CLOUD.rpc('referral_batch_approve', { p_ids: ids }); await loadRefs(); render(); toast('Batch approved: ' + n + (n === 1 ? ' bonus' : ' bonuses') + ' marked paid. Send the transfers from RKVR’s bank.'); addLog('Approved referral payout batch: ' + n + ' bonuses'); }
+      catch (e) { toast(e.message || 'Couldn’t approve the batch'); }
+      return;
+    }
     const paid = Object.assign({}, state.refPaid), at = new Date().toISOString();
     ids.forEach(id => { paid[id] = at; });
     state.refPaid = paid; render();
@@ -3027,6 +3077,13 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
   }
   async function holdRef(id) {
     if (!canChange()) return;
+    if (isLive() && REFL.on) {
+      const b = REFL.B.find(x => x.id === id); if (!b) return;
+      const on = b.status !== 'On hold';
+      try { await window.RKVR_CLOUD.rpc('referral_bonus_hold', { p_id: id, p_hold: on }); await loadRefs(); render(); toast(on ? 'Held out of this week’s batch' : 'Back in this week’s batch'); addLog((on ? 'Held a referral bonus out of' : 'Released a referral bonus back into') + ' the payout batch'); }
+      catch (e) { toast(e.message || 'Couldn’t change that bonus'); }
+      return;
+    }
     const held = Object.assign({}, state.refHeld), on = !held[id];
     if (on) held[id] = true; else delete held[id];
     state.refHeld = held; render();

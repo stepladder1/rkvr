@@ -16,6 +16,10 @@
 [functions."email-cron"]
   schedule = "*/5 * * * *"
 
+# Referral bonuses paid as membership credit: put them on the tenant's Stripe balance
+[functions."referral-cron"]
+  schedule = "*/15 * * * *"
+
 # Landing pages made in HQ: /offer/<slug> all use the same page, which loads its content by slug
 [[redirects]]
   from = "/offer/:slug"

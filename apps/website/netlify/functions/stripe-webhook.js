@@ -1,6 +1,7 @@
 // Stripe tells RKVR when a membership starts, renews, fails to renew or is cancelled.
 // Keeps the memberships table in step. Stripe → Developers → Webhooks points here.
 const { stripe, db, verifyStripe, need, RKVR_ACCOUNT } = require('../lib/shared');
+const referrals = require('../lib/referrals');
 
 const STATUS = { active: 'active', trialing: 'active', past_due: 'past_due', unpaid: 'past_due', paused: 'paused', canceled: 'canceled', incomplete_expired: 'canceled', incomplete: 'pending' };
 const day = ts => ts ? new Date(ts * 1000).toISOString().slice(0, 10) : null;
@@ -89,7 +90,11 @@ exports.handler = async event => {
       note = await syncSubscription(o);
     } else if (evt.type === 'invoice.payment_failed' || evt.type === 'invoice.paid') {
       const subId = o.subscription || (o.parent && o.parent.subscription_details && o.parent.subscription_details.subscription);
-      if (subId) { const sub = await getSub(subId); note = sub ? await syncSubscription(sub) : 'not RKVR'; }
+      if (subId) {
+        const sub = await getSub(subId); note = sub ? await syncSubscription(sub) : 'not RKVR';
+        // A referred member's paid charge can earn their Phenix tenant a bonus
+        if (sub && evt.type === 'invoice.paid') note += '; ' + await referrals.chargePaid(o, sub, as);
+      }
     }
     console.log('[stripe-webhook]', evt.type, evt.account || 'platform', note);
     return { statusCode: 200, body: JSON.stringify({ received: true, note }) };
