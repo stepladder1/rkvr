@@ -229,6 +229,19 @@
       saveSession(withExpiry(await authCall('token?grant_type=password', { email, password })));
       return loadProfile();
     },
+    // Tells HQ someone just signed in (an email alert). Once per sign-in: reloads and later visits
+    // send nothing, and the server only alerts for sign-ins under 15 minutes old. Never blocks the page.
+    async signinAlert() {
+      try {
+        const t = await token();
+        if (!t) return;
+        const sid = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).session_id || '';
+        const KEY_ = 'rkvr-hq-alerted';
+        if (sid && localStorage.getItem(KEY_) === sid) return;
+        const r = await this.callFn('hq-signin-alert', {});
+        if (sid && r && r.reason !== 'not set up') localStorage.setItem(KEY_, sid);
+      } catch (_) { /* an alert that fails must never stop someone signing in */ }
+    },
     async resetPassword(email) {
       await authCall('recover', { email, redirect_to: location.origin + location.pathname });
     },

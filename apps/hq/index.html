@@ -3172,6 +3172,7 @@ body.gated .tabs, body.gated .top-tools > :not(.who) { display: none !important;
       catch (e) { showLogin('Can’t reach the RKVR database right now. Check your connection and try again.', true); return; }
       if (C.linkType && C.linkType.startsWith('error:')) { showLogin(C.linkType.slice(6), true); return; }
       if (!p) { showLogin(); return; }
+      C.signinAlert();   // emails HQ about each new sign-in, including people without HQ access
       if (C.linkType === 'recovery' || C.linkType === 'invite' || C.linkType === 'signup') { showSetPassword(); return; }
       if (p.role !== 'super_admin' && p.role !== 'hq_admin') { showNoAccess(p); return; }
       ungate();
